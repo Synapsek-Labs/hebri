@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/satoshilove/hebri/releases">Downloads</a> ·
-  <a href="https://github.com/satoshilove/hebri/issues">Issues</a> ·
+  <a href="https://github.com/Synapsek-Labs/hebri/releases">Downloads</a> ·
+  <a href="https://github.com/Synapsek-Labs/hebri/issues">Issues</a> ·
   <a href="https://synapseklabs.org">Synapsek Labs</a>
 </p>
 
@@ -18,7 +18,9 @@ curated memories. See the [KEEL setup and migration guide](plugins/memory/keelin
 
 ## Install
 
-Download the package for your platform from [GitHub Releases](https://github.com/satoshilove/hebri/releases):
+New to Hebri? Start with the illustrated [setup guide](docs/user-guide/README.md) ([Italiano](docs/user-guide/README.it.md)): connect a model, try your first task, use the browser and pair another computer.
+
+Download the package for your platform from [GitHub Releases](https://github.com/Synapsek-Labs/hebri/releases):
 
 - Windows: `.exe` installer for the normal guided setup, or `.msi` for managed and enterprise deployment.
 - Omarchy and other Arch-based Linux: use the AppImage, or install the CLI from source and run `hebri desktop`.
@@ -34,7 +36,7 @@ include SHA-256 checksums.
 ### Source install
 
 ```bash
-git clone https://github.com/satoshilove/hebri.git
+git clone https://github.com/Synapsek-Labs/hebri.git
 cd hebri
 ./scripts/install.sh
 hebri
@@ -43,7 +45,7 @@ hebri
 Windows PowerShell:
 
 ```powershell
-git clone https://github.com/satoshilove/hebri.git
+git clone https://github.com/Synapsek-Labs/hebri.git
 Set-Location hebri
 .\scripts\install.ps1
 hebri
@@ -65,7 +67,7 @@ Desktop supports:
 - sessions, projects, worktrees, terminals, artifacts, web previews, and computer-use permissions;
 - a human Team workspace that remains separate from bot/agent conversations;
 - Windows, Linux, Omarchy, and macOS release packages;
-- GitHub Release update checks through the official `satoshilove/hebri` repository.
+- GitHub Release update checks through the official `Synapsek-Labs/hebri` repository.
 
 See [the desktop guide](apps/desktop/README.md) for architecture, development, packaging, and troubleshooting.
 
