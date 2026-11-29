@@ -11,6 +11,7 @@ export interface AccountSnapshot {
     purchasedAvailableCredits: number
     monthTokens: number
     debtCredits: number
+    hasPurchasedCredits?: boolean
     modelSpend?: { availableUsd: number; basis: 'paid_period' }
   }
   billing: { plan: string; sku: string | null; status: string; includedMonthlyCredits: number; accessSource: string; personalPricingRevision?: string }

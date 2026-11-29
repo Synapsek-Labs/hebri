@@ -26,7 +26,7 @@ afterEach(() => {
 })
 
 describe('Synapsek account controls', () => {
-  it.each([5.728, 0, undefined])('shows authoritative paid-period money, not compatibility credits: %s', async balance => {
+  it.each([5.728, 0, undefined])('shows tokens without disclosing the internal plan balance: %s', async balance => {
     window.hermesDesktop = { ...previous, synapsekAccount: vi.fn(async () => ({ ok: true, value: {
       state: 'signed_in', account: {
         userId: '11111111-1111-4111-8111-111111111111', email: 'qa@example.com', managedInferenceEnabled: true,
@@ -36,14 +36,13 @@ describe('Synapsek account controls', () => {
       }
     } })) } as unknown as NonNullable<typeof window.hermesDesktop>
     render(<SynapsekAccountSettings />)
-    expect(await screen.findByText('Plan balance available')).toBeTruthy()
+    expect(await screen.findByText('Tokens used this month')).toBeTruthy()
     expect(screen.queryByText('2,148')).toBeNull()
     expect(screen.queryByText('Included monthly credits')).toBeNull()
-    expect(screen.queryByText('Tokens this month')).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe(balance === undefined
-      ? 'Balance unavailable. Refresh or view billing on Synapsek.'
-      : new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(balance))
-    expect(screen.getByRole('button', { name: 'Add usage' })).toBeTruthy()
+    expect(screen.queryByText('Plan balance available')).toBeNull()
+    expect(screen.queryByText('Purchased credits remaining')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('1,234')
+    expect(screen.getByRole('button', { name: 'Buy extra credits' })).toBeTruthy()
   })
   it('shows pending account status without premature sign-in controls', async () => {
     let resolve!: (value: any) => void
@@ -208,7 +207,7 @@ describe('Synapsek account controls', () => {
     } as NonNullable<typeof window.hermesDesktop>
     render(<SynapsekAccountSettings />)
     expect(await screen.findByText('Developer access')).toBeTruthy()
-    expect(screen.getByText('No monthly credit quota')).toBeTruthy()
+    expect(screen.queryByText('Included monthly credits')).toBeNull()
     expect(screen.getByText(/Purchased credits are not charged/)).toBeTruthy()
     expect(screen.queryByText(/Admin-managed access/)).toBeNull()
     expect(screen.queryByText(/Each model call/)).toBeNull()
@@ -275,8 +274,9 @@ describe('Synapsek account controls', () => {
       typeof window.hermesDesktop
     >
     render(<SynapsekAccountSettings />)
-    expect(await screen.findByText('3,150')).toBeTruthy()
-    expect(screen.getByText(/Synapsek uses your shared website and desktop credits/)).toBeTruthy()
+    expect(await screen.findByText('12,345')).toBeTruthy()
+    expect(screen.queryByText('3,150')).toBeNull()
+    expect(screen.getByText('Purchased credits remaining')).toBeTruthy()
     expect(screen.queryByText(/not enabled in this account preview/)).toBeNull()
   })
   it('shows verified account data and opens billing without requesting payment credentials', async () => {
@@ -298,11 +298,11 @@ describe('Synapsek account controls', () => {
     render(<SynapsekAccountSettings />)
     expect(await screen.findByText(/preview@example.com/)).toBeTruthy()
     expect(screen.getByText(/not enabled for this device/)).toBeTruthy()
-    expect(screen.getByText(/Balance unavailable/)).toBeTruthy()
+    expect(screen.getByText(/Usage unavailable/)).toBeTruthy()
     fireEvent.click(screen.getByText('Manage plan'))
     await waitFor(() => expect(bridge).toHaveBeenCalledWith('openBilling'))
-    await waitFor(() => expect(screen.getByText('Buy credits')).toHaveProperty('disabled', false))
-    fireEvent.click(screen.getByText('Buy credits'))
+    await waitFor(() => expect(screen.getByText('Buy extra credits')).toHaveProperty('disabled', false))
+    fireEvent.click(screen.getByText('Buy extra credits'))
     await waitFor(() => expect(bridge).toHaveBeenCalledWith('openCredits'))
     await waitFor(() => expect(screen.getByText('Sign out')).toHaveProperty('disabled', false))
     expect(screen.queryAllByRole('textbox')).toHaveLength(0)

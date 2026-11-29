@@ -57,8 +57,7 @@ export function SynapsekAccountSettings({
   const developerText = developerCopy[locale]
   const [view, setView] = useState<SynapsekAccountView>({ state: 'signed_out' })
   const cost = locale === 'it' ? costCopy.it : costCopy.en
-  const paymentBased = !view.account?.developerAccess && Boolean(view.account?.billing.personalPricingRevision || view.account?.usage?.modelSpend)
-  const modelSpend = view.account?.usage?.modelSpend
+  const purchased = Boolean(view.account?.usage?.hasPurchasedCredits || view.account?.usage?.purchasedAvailableCredits || view.account?.usage?.debtCredits)
   const [available, setAvailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -203,14 +202,6 @@ export function SynapsekAccountSettings({
               </dd>
               <dd className="text-sm text-muted-foreground">{view.account.billing.status}</dd>
             </div>
-            {!paymentBased && <div>
-              <dt className="text-sm text-muted-foreground">{copy.credits}</dt>
-              <dd className="mt-1 text-2xl font-semibold">
-                {view.account.developerAccess
-                  ? developerText.quota
-                  : view.account.billing.includedMonthlyCredits.toLocaleString(locale)}
-              </dd>
-            </div>}
           </dl>
           {!view.account.developerAccess &&
             view.account.billing.accessSource === 'admin' &&
@@ -219,41 +210,34 @@ export function SynapsekAccountSettings({
             )}
         </div>
       )}
-      {paymentBased && (
+      {view.account?.usage && (
         <div className="space-y-3">
           <dl>
-            <dt className="text-sm text-muted-foreground">{cost.available}</dt>
+            <dt className="text-sm text-muted-foreground">{cost.tokens}</dt>
             <dd className="mt-1 text-2xl font-semibold" role="status">
-              {modelSpend
-                ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(modelSpend.availableUsd)
-                : billingText.unavailable}
+              {view.account.usage.monthTokens.toLocaleString(locale)}
             </dd>
           </dl>
-          <p className="text-sm text-muted-foreground">{cost.detail}</p>
-          <p className="text-sm text-muted-foreground">{cost.topups}</p>
         </div>
       )}
-      {!paymentBased && view.account?.usage && (
+      {purchased && view.account?.usage && (
         <dl className="grid gap-5 text-sm sm:grid-cols-2">
           {(
             [
-              ['remaining', 'remainingIncludedCredits'],
-              ['held', 'reservedIncludedCredits'],
               ['purchased', 'purchasedAvailableCredits'],
-              ['tokens', 'monthTokens'],
               ['debt', 'debtCredits']
             ] as const
-          ).map(([label, key]) => (
+          ).filter(([, key]) => key !== 'debtCredits' || view.account!.usage!.debtCredits > 0).map(([label, key]) => (
             <div key={key}>
-              <dt className="text-muted-foreground">{usageText[label]}</dt>
+              <dt className="text-muted-foreground">{label === 'purchased' ? cost.remaining : usageText[label]}</dt>
               <dd className="mt-1 text-xl font-semibold">{view.account!.usage![key].toLocaleString(locale)}</dd>
             </div>
           ))}
         </dl>
       )}
-      {!paymentBased && view.account && !view.account.usage && (
+      {view.account && !view.account.usage && (
         <p className="text-sm text-muted-foreground" role="status">
-          {billingText.unavailable}
+          {cost.unavailable}
         </p>
       )}
       {view.account && (
@@ -261,7 +245,7 @@ export function SynapsekAccountSettings({
           {view.account.managedInferenceEnabled
             ? view.account.developerAccess
               ? developerText.usage
-              : paymentBased ? cost.enabled : usageText.enabled
+              : cost.enabled
             : billingText.disabled}
         </p>
       )}
@@ -270,10 +254,10 @@ export function SynapsekAccountSettings({
           {billingText.manage}
         </Button>
         <Button disabled={busy} onClick={() => void run('openCredits')} variant="outline">
-          {paymentBased ? cost.buy : billingText.buy}
+          {cost.buy}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{paymentBased ? cost.website : billingText.website}</p>
+      <p className="text-sm text-muted-foreground">{cost.website}</p>
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error === 'model_selection_failed'

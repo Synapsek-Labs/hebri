@@ -48,6 +48,13 @@ it('does not invent money from legacy credits when the money field is absent', (
   Reflect.deleteProperty(input.usage, 'modelSpend')
   expect(parseAccountSnapshot(input).usage?.modelSpend).toBeUndefined()
 })
+it('preserves purchase history when the separate wallet is exhausted', () => {
+  const input = paymentSnapshot()
+  Object.assign(input.usage, { hasPurchasedCredits: true, purchasedAvailableCredits: 0 })
+  expect(parseAccountSnapshot(input).usage?.hasPurchasedCredits).toBe(true)
+  Object.assign(input.usage, { hasPurchasedCredits: 'yes' })
+  expect(() => parseAccountSnapshot(input)).toThrow('invalid_account_response')
+})
 const origin = 'https://synapsek.example'
 
 it('opens billing and credit management only at the configured Synapsek origin without credentials', async () => {

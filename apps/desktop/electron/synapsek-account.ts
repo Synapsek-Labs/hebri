@@ -205,6 +205,9 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
     }
 
     const spend = usage.modelSpend
+    if (usage.hasPurchasedCredits !== undefined && typeof usage.hasPurchasedCredits !== 'boolean') {
+      throw new AccountError('invalid_account_response')
+    }
     if (spend !== undefined && (spend?.basis !== 'paid_period' ||
         typeof spend.availableUsd !== 'number' || !Number.isFinite(spend.availableUsd) || spend.availableUsd < 0)) {
       throw new AccountError('invalid_account_response')
@@ -216,6 +219,7 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
       purchasedAvailableCredits: usage.purchasedAvailableCredits,
       monthTokens: usage.monthTokens,
       debtCredits: usage.debtCredits,
+      ...(usage.hasPurchasedCredits === undefined ? {} : { hasPurchasedCredits: usage.hasPurchasedCredits }),
       ...(spend ? { modelSpend: { availableUsd: spend.availableUsd, basis: 'paid_period' as const } } : {})
     }
   }
