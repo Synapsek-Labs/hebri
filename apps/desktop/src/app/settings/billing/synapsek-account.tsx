@@ -13,6 +13,7 @@ import type { SynapsekAccountView } from '../../../../electron/synapsek-account-
 
 import { billingCopy } from './billing-copy'
 import { accountCopy } from './synapsek-account-copy'
+import { costCopy } from './synapsek-cost-copy'
 import { developerCopy } from './synapsek-developer-copy'
 import { synapsekStartCopy } from './synapsek-start-copy'
 import { usageCopy } from './synapsek-usage-copy'
@@ -55,6 +56,9 @@ export function SynapsekAccountSettings({
   const billingText = billingCopy[locale]
   const developerText = developerCopy[locale]
   const [view, setView] = useState<SynapsekAccountView>({ state: 'signed_out' })
+  const cost = locale === 'it' ? costCopy.it : costCopy.en
+  const paymentBased = !view.account?.developerAccess && Boolean(view.account?.billing.personalPricingRevision || view.account?.usage?.modelSpend)
+  const modelSpend = view.account?.usage?.modelSpend
   const [available, setAvailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -199,14 +203,14 @@ export function SynapsekAccountSettings({
               </dd>
               <dd className="text-sm text-muted-foreground">{view.account.billing.status}</dd>
             </div>
-            <div>
+            {!paymentBased && <div>
               <dt className="text-sm text-muted-foreground">{copy.credits}</dt>
               <dd className="mt-1 text-2xl font-semibold">
                 {view.account.developerAccess
                   ? developerText.quota
                   : view.account.billing.includedMonthlyCredits.toLocaleString(locale)}
               </dd>
-            </div>
+            </div>}
           </dl>
           {!view.account.developerAccess &&
             view.account.billing.accessSource === 'admin' &&
@@ -215,7 +219,21 @@ export function SynapsekAccountSettings({
             )}
         </div>
       )}
-      {view.account?.usage && (
+      {paymentBased && (
+        <div className="space-y-3">
+          <dl>
+            <dt className="text-sm text-muted-foreground">{cost.available}</dt>
+            <dd className="mt-1 text-2xl font-semibold" role="status">
+              {modelSpend
+                ? new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(modelSpend.availableUsd)
+                : billingText.unavailable}
+            </dd>
+          </dl>
+          <p className="text-sm text-muted-foreground">{cost.detail}</p>
+          <p className="text-sm text-muted-foreground">{cost.topups}</p>
+        </div>
+      )}
+      {!paymentBased && view.account?.usage && (
         <dl className="grid gap-5 text-sm sm:grid-cols-2">
           {(
             [
@@ -233,7 +251,7 @@ export function SynapsekAccountSettings({
           ))}
         </dl>
       )}
-      {view.account && !view.account.usage && (
+      {!paymentBased && view.account && !view.account.usage && (
         <p className="text-sm text-muted-foreground" role="status">
           {billingText.unavailable}
         </p>
@@ -243,7 +261,7 @@ export function SynapsekAccountSettings({
           {view.account.managedInferenceEnabled
             ? view.account.developerAccess
               ? developerText.usage
-              : usageText.enabled
+              : paymentBased ? cost.enabled : usageText.enabled
             : billingText.disabled}
         </p>
       )}
@@ -252,10 +270,10 @@ export function SynapsekAccountSettings({
           {billingText.manage}
         </Button>
         <Button disabled={busy} onClick={() => void run('openCredits')} variant="outline">
-          {billingText.buy}
+          {paymentBased ? cost.buy : billingText.buy}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{billingText.website}</p>
+      <p className="text-sm text-muted-foreground">{paymentBased ? cost.website : billingText.website}</p>
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error === 'model_selection_failed'

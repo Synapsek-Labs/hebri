@@ -11,8 +11,9 @@ export interface AccountSnapshot {
     purchasedAvailableCredits: number
     monthTokens: number
     debtCredits: number
+    modelSpend?: { availableUsd: number; basis: 'paid_period' }
   }
-  billing: { plan: string; sku: string | null; status: string; includedMonthlyCredits: number; accessSource: string }
+  billing: { plan: string; sku: string | null; status: string; includedMonthlyCredits: number; accessSource: string; personalPricingRevision?: string }
 }
 export interface SynapsekAccountView {
   state: 'signed_out' | 'signed_in' | 'unavailable'

@@ -12,6 +12,7 @@ import {
   type AccountStorage,
   loadAccount,
   parseAccountConfig,
+  parseAccountSnapshot,
   saveAccount,
   SynapsekAccount,
   synapsekBrowserLogin
@@ -25,6 +26,28 @@ afterEach(() => {
 })
 const user = '11111111-1111-4111-8111-111111111111'
 const client = '33333333-3333-4333-8333-333333333333'
+const paymentSnapshot = () => ({
+  version: 1, userId: user, email: 'qa@example.com',
+  billing: { plan: 'base', sku: 'plus', status: 'active', accessSource: 'stripe', includedMonthlyCredits: 0, personalPricingRevision: 'personal_20261121' },
+  usage: { period: '2026-11', remainingIncludedCredits: 2148, reservedIncludedCredits: 0, purchasedAvailableCredits: 0, monthTokens: 0, debtCredits: 0,
+    modelSpend: { availableUsd: 5.728, basis: 'paid_period' } }
+})
+it('preserves authoritative money separately from legacy credit projection', () => {
+  const parsed = parseAccountSnapshot(paymentSnapshot())
+  expect(parsed.usage?.modelSpend).toEqual({ availableUsd: 5.728, basis: 'paid_period' })
+  expect(parsed.billing.personalPricingRevision).toBe('personal_20261121')
+  expect(parsed.usage?.remainingIncludedCredits).toBe(2148)
+})
+it.each([NaN, Infinity, -1, '5.728', null])('rejects invalid money balance %s', value => {
+  const input = paymentSnapshot()
+  Object.assign(input.usage.modelSpend, { availableUsd: value })
+  expect(() => parseAccountSnapshot(input)).toThrow('invalid_account_response')
+})
+it('does not invent money from legacy credits when the money field is absent', () => {
+  const input = paymentSnapshot()
+  Reflect.deleteProperty(input.usage, 'modelSpend')
+  expect(parseAccountSnapshot(input).usage?.modelSpend).toBeUndefined()
+})
 const origin = 'https://synapsek.example'
 
 it('opens billing and credit management only at the configured Synapsek origin without credentials', async () => {

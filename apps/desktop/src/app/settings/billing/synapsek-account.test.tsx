@@ -26,6 +26,25 @@ afterEach(() => {
 })
 
 describe('Synapsek account controls', () => {
+  it.each([5.728, 0, undefined])('shows authoritative paid-period money, not compatibility credits: %s', async balance => {
+    window.hermesDesktop = { ...previous, synapsekAccount: vi.fn(async () => ({ ok: true, value: {
+      state: 'signed_in', account: {
+        userId: '11111111-1111-4111-8111-111111111111', email: 'qa@example.com', managedInferenceEnabled: true,
+        billing: { plan: 'base', sku: 'plus', status: 'active', accessSource: 'stripe', includedMonthlyCredits: 0, personalPricingRevision: 'personal_20261121' },
+        usage: { period: '2026-11', remainingIncludedCredits: 2148, reservedIncludedCredits: 0, purchasedAvailableCredits: 0, monthTokens: 1234, debtCredits: 0,
+          ...(balance === undefined ? {} : { modelSpend: { availableUsd: balance, basis: 'paid_period' } }) }
+      }
+    } })) } as unknown as NonNullable<typeof window.hermesDesktop>
+    render(<SynapsekAccountSettings />)
+    expect(await screen.findByText('Plan balance available')).toBeTruthy()
+    expect(screen.queryByText('2,148')).toBeNull()
+    expect(screen.queryByText('Included monthly credits')).toBeNull()
+    expect(screen.queryByText('Tokens this month')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe(balance === undefined
+      ? 'Balance unavailable. Refresh or view billing on Synapsek.'
+      : new Intl.NumberFormat('en', { style: 'currency', currency: 'USD', currencyDisplay: 'code', minimumFractionDigits: 2, maximumFractionDigits: 6 }).format(balance))
+    expect(screen.getByRole('button', { name: 'Add usage' })).toBeTruthy()
+  })
   it('shows pending account status without premature sign-in controls', async () => {
     let resolve!: (value: any) => void
     const pending = new Promise<any>(r => { resolve = r })

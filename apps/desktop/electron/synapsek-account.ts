@@ -182,6 +182,10 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
   }
 
   const usage = value.usage
+  if (b.personalPricingRevision !== undefined &&
+      (typeof b.personalPricingRevision !== 'string' || !/^[a-z0-9_]{1,80}$/.test(b.personalPricingRevision))) {
+    throw new AccountError('invalid_account_response')
+  }
   let safeUsage: AccountSnapshot['usage']
 
   if (usage !== undefined) {
@@ -200,13 +204,19 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
       throw new AccountError('invalid_account_response')
     }
 
+    const spend = usage.modelSpend
+    if (spend !== undefined && (spend?.basis !== 'paid_period' ||
+        typeof spend.availableUsd !== 'number' || !Number.isFinite(spend.availableUsd) || spend.availableUsd < 0)) {
+      throw new AccountError('invalid_account_response')
+    }
     safeUsage = {
       period: usage.period,
       remainingIncludedCredits: usage.remainingIncludedCredits,
       reservedIncludedCredits: usage.reservedIncludedCredits,
       purchasedAvailableCredits: usage.purchasedAvailableCredits,
       monthTokens: usage.monthTokens,
-      debtCredits: usage.debtCredits
+      debtCredits: usage.debtCredits,
+      ...(spend ? { modelSpend: { availableUsd: spend.availableUsd, basis: 'paid_period' as const } } : {})
     }
   }
 
@@ -221,6 +231,7 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
       sku: b.sku,
       status: b.status,
       accessSource: b.accessSource,
+      ...(b.personalPricingRevision ? { personalPricingRevision: b.personalPricingRevision } : {}),
       includedMonthlyCredits: b.includedMonthlyCredits
     }
   }
