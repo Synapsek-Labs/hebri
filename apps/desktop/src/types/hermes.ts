@@ -310,6 +310,7 @@ export interface MessagingHomeChannel {
 }
 
 export interface MessagingPlatformInfo {
+  telegram_setup?: { qr_available: boolean }
   configured: boolean
   description: string
   docs_url: string

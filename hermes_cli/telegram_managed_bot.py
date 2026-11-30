@@ -1,5 +1,4 @@
-"""Telegram Managed Bot onboarding client: creates a user-owned child bot via the Synapsek onboarding
-service (no BotFather copy-paste); the raw Telegram token is saved locally after one retrieval."""
+"""Optional external managed-bot client. Hebri has no default hosted pairing service."""
 
 from __future__ import annotations
 
@@ -9,11 +8,12 @@ import sys
 import time
 from dataclasses import dataclass
 from typing import Optional
+from urllib.parse import quote, urlsplit
 
 import httpx
 
-# Synapsek-owned pairing API; override for staging with TELEGRAM_ONBOARDING_URL.
-DEFAULT_API_URL = "https://synapseklabs.org"
+# Operator-supplied integration only; neither the marketing site nor Nous is a fallback.
+DEFAULT_API_URL = ""
 TELEGRAM_ONBOARDING_URL_ENV = "TELEGRAM_ONBOARDING_URL"
 DEFAULT_BOT_NAME = "Hebri"
 DEFAULT_POLL_TIMEOUT = 180
@@ -31,6 +31,7 @@ class TelegramPairing:
     deep_link: str
     qr_payload: str
     expires_at: str | None = None
+    service_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -42,8 +43,30 @@ class TelegramBotSetupResult:
 
 
 def _api_url(api_url: str | None = None) -> str:
-    """Resolve the onboarding API URL, honoring the PoC env override."""
-    return (api_url or os.environ.get(TELEGRAM_ONBOARDING_URL_ENV) or DEFAULT_API_URL).rstrip("/")
+    return telegram_onboarding_url(api_url)
+
+
+def telegram_onboarding_url(api_url: str | None = None) -> str:
+    """Shared CLI/dashboard capability check; refuse credentials in URLs or insecure transport."""
+    value = (api_url or os.environ.get(TELEGRAM_ONBOARDING_URL_ENV) or DEFAULT_API_URL).strip().rstrip("/")
+    try:
+        url = urlsplit(value)
+        if (url.scheme != "https" or not url.hostname or url.username or url.password
+                or url.query or url.fragment or url.port not in (None, 443)):
+            return ""
+    except ValueError:
+        return ""
+    return value
+
+
+def is_valid_telegram_creation_link(value: str) -> bool:
+    try:
+        link = urlsplit(value)
+        return link.scheme == "https" and link.netloc == "t.me" and bool(
+            re.fullmatch(r"/newbot/[A-Za-z0-9_]+/[A-Za-z0-9_]+", link.path)
+        ) and not link.fragment
+    except ValueError:
+        return False
 
 
 def is_valid_telegram_bot_token(token: object) -> bool:
@@ -86,33 +109,41 @@ def create_pairing(
     api_url: str | None = None, bot_name: str = DEFAULT_BOT_NAME, timeout: float = 10.0
 ) -> TelegramPairing | None:
     """POST a pairing; the returned poll token is only used as a bearer credential while polling."""
+    service_url = _api_url(api_url)
+    if not service_url:
+        return None
     try:
-        resp = httpx.post(f"{_api_url(api_url)}/v1/telegram/pairings", json={"bot_name": bot_name}, timeout=timeout)
+        resp = httpx.post(f"{service_url}/v1/telegram/pairings", json={"bot_name": bot_name}, timeout=timeout, follow_redirects=False)
         if resp.status_code not in (200, 201):
             return None
         data = resp.json()
     except (httpx.HTTPError, ValueError):
         return None
     required = ("pairing_id", "poll_token", "suggested_username", "deep_link")
-    if not all(isinstance(data.get(key), str) and data.get(key) for key in required):
+    if not isinstance(data, dict) or not all(isinstance(data.get(key), str) and data.get(key) for key in required):
         return None
-    qr_payload = data.get("qr_payload") or data["deep_link"]
-    if not isinstance(qr_payload, str):
+    qr_payload = data["deep_link"]
+    if not is_valid_telegram_creation_link(qr_payload):
         return None
     expires_at = data.get("expires_at")
     return TelegramPairing(*(data[key] for key in required), qr_payload=qr_payload,
-                           expires_at=expires_at if isinstance(expires_at, str) else None)
+                           expires_at=expires_at if isinstance(expires_at, str) else None, service_url=service_url)
 
 
 def poll_pairing_result_once(
     api_url: str | None, pairing: TelegramPairing, timeout: float = 10.0
 ) -> TelegramBotSetupResult | None:
     """Poll the onboarding service once. Returns setup metadata when ready."""
-    resp = httpx.get(f"{_api_url(api_url)}/v1/telegram/pairings/{pairing.pairing_id}",
-                     headers={"Authorization": f"Bearer {pairing.poll_token}"}, timeout=timeout)
+    service_url = _api_url(api_url)
+    if not service_url or service_url != pairing.service_url:
+        return None
+    resp = httpx.get(f"{service_url}/v1/telegram/pairings/{quote(pairing.pairing_id, safe='')}",
+                     headers={"Authorization": f"Bearer {pairing.poll_token}"}, timeout=timeout, follow_redirects=False)
     if resp.status_code != 200:
         return None
     data = resp.json()
+    if not isinstance(data, dict):
+        return None
     token = data.get("token")
     if data.get("status") != "ready" or not is_valid_telegram_bot_token(token):
         return None
@@ -142,17 +173,21 @@ def poll_for_setup_result(
 
 
 def auto_setup_telegram_bot_result(
-    api_url: str | None = None, manager_bot: str = "HermesSetupBot",
+    api_url: str | None = None, manager_bot: str = "",
     profile_name: Optional[str] = None, poll_timeout: float = DEFAULT_POLL_TIMEOUT,
 ) -> Optional[TelegramBotSetupResult]:
     """Run the full automatic Telegram bot creation flow."""
     _ = manager_bot, profile_name  # accepted for callers; the service decides both
     resolved_api_url = _api_url(api_url)
-    print(f"\n  Contacting Hebri Telegram onboarding service: {resolved_api_url}")
+    if not resolved_api_url:
+        print("  QR setup is unavailable. Create a bot with @BotFather and use manual setup.")
+        return None
+    print(f"\n  Contacting the configured external Telegram setup service: {resolved_api_url}")
+    print("  This service handles the bot credential; it is not a local-only flow.")
     sys.stdout.flush()
     pairing = create_pairing(resolved_api_url)
     if not pairing:
-        print("  ✗ Could not reach the Hebri Telegram onboarding service.\n"
+        print("  ✗ Could not reach the configured Telegram onboarding service.\n"
               "    Try the manual setup instead, or check your network.")
         return None
 
@@ -194,7 +229,7 @@ import urllib.parse  # noqa: F401,E402
 import secrets  # noqa: F401,E402
 import urllib.parse  # noqa: F401,E402
 
-DEFAULT_MANAGER_BOT = "HermesSetupBot"
+DEFAULT_MANAGER_BOT = ""
 
 def auto_setup_telegram_bot(
     api_url: str | None = None,
@@ -217,19 +252,19 @@ def generate_username_slug(length: int = 16) -> str:
     """Generate a base32-ish slug for Telegram username correlation.
 
     Sixteen characters from a 32-symbol alphabet gives 80 bits of entropy while
-    keeping ``hermes_<slug>_bot`` under Telegram's 32-character username limit.
+    keeping ``hebri_<slug>_bot`` under Telegram's 32-character username limit.
     """
     return "".join(secrets.choice(_USERNAME_SLUG_ALPHABET) for _ in range(length))
 
 def generate_bot_username(profile_name: Optional[str] = None) -> str:
-    """Generate a secure suggested bot username like ``hermes_<slug>_bot``.
+    """Generate a secure suggested bot username like ``hebri_<slug>_bot``.
 
     ``profile_name`` is accepted for backward compatibility with the original
     PoC, but is intentionally not embedded in the username. The username has to
     carry enough entropy for backend correlation.
     """
     _ = profile_name
-    return f"hermes_{generate_username_slug()}_bot"
+    return f"hebri_{generate_username_slug()}_bot"
 
 def generate_deep_link(
     manager_bot: str = DEFAULT_MANAGER_BOT,
@@ -238,6 +273,8 @@ def generate_deep_link(
 ) -> str:
     """Build a ``t.me/newbot`` deep link for managed bot creation."""
     manager = manager_bot.lstrip("@")
+    if not manager or not re.fullmatch(r"[A-Za-z0-9_]+", manager):
+        raise ValueError("An explicit Telegram manager bot is required; Hebri has no default manager.")
     username = suggested_username or generate_bot_username()
     base_url = (
         "https://t.me/newbot/"
