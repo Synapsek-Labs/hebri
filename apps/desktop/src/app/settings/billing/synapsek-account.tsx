@@ -164,7 +164,7 @@ export function SynapsekAccountSettings({
   }
 
   return (
-    <section aria-label={copy.title} className="space-y-6">
+    <section aria-label={copy.title} className="space-y-6" data-tour="synapsek-account">
       <h2 className="font-semibold">{copy.title}</h2>
       <p className="text-sm text-muted-foreground">{copy.introduction}</p>
       {view.state !== 'signed_in' && (

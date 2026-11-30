@@ -14,7 +14,7 @@
 import 'driver.js/dist/driver.css'
 import './app-tour.css'
 
-import { driver as driverFactory } from 'driver.js'
+import { type Config, driver as driverFactory } from 'driver.js'
 
 import { runPreviewTour } from '@/app/chat/right-rail/preview-tour'
 import { revealDesktopPane } from '@/store/pane-focus'
@@ -67,13 +67,35 @@ const appHolder: TourHolder = {}
 
 /** Run one tour action on `surface`. Never throws — failures come back as
  *  `{success: false, error}` so a caller (or the agent) can recover. */
-export async function runTour(action: TourAction, surface: TourSurface = 'app'): Promise<TourResult> {
+export async function runTour(
+  action: TourAction,
+  surface: TourSurface = 'app',
+  curated?: {
+    host: TourHost
+    controls: Pick<
+      Config,
+      'disableActiveInteraction' | 'onPopoverRender' | 'prevBtnText' | 'nextBtnText' | 'doneBtnText'
+    >
+  }
+): Promise<TourResult> {
   try {
     if (surface === 'preview') {
       return await runPreviewTour(action)
     }
 
-    const result = runTourEngine(driverFactory, appHolder, action, collectTourTargets, document, TOUR_STYLE, APP_HOST)
+    const reducedMotion = curated && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+    const result = runTourEngine(
+      driverFactory,
+      appHolder,
+      action,
+      collectTourTargets,
+      document,
+      curated
+        ? { ...TOUR_STYLE, ...curated.controls, ...(reducedMotion ? { animate: false, smoothScroll: false } : {}) }
+        : TOUR_STYLE,
+      curated?.host ?? APP_HOST
+    )
 
     // Mirror driver.js's cutout onto a blur layer for as long as the tour is
     // up, and drop the whole thing once it isn't. The layer reads driver's own
