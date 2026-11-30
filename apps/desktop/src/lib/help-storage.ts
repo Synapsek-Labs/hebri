@@ -9,7 +9,20 @@ export const helpStorageKey = (scope: string, field: string) => `${prefix}${enco
 
 function storedScopes() {
   try {
-    return Object.keys(localStorage).filter(key => key.startsWith(prefix))
+    const storage = window.localStorage
+    const keys: string[] = []
+
+    // Snapshot through the Storage contract before rename/delete mutates it.
+    // Adapters need not expose stored keys as enumerable object properties.
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index)
+
+      if (key?.startsWith(prefix)) {
+        keys.push(key)
+      }
+    }
+
+    return keys
   } catch {
     return []
   }

@@ -51,3 +51,15 @@ reveal helper; this was fixed before the successful build/native runs. The first
 restricted native launch could not connect to localhost debugging; the authorized
 local run passed without changing test assertions. Normal CI, recorded review and
 protected release qualification are still required for the final combined head.
+
+## CI storage compatibility correction
+
+Run 46367919981 exposed one failure in the new guide-progress migration test
+(8,627 other renderer tests passed). Node 26's test Storage adapter exposes values
+through `length`/`key()` rather than enumerable object properties. The original
+`Object.keys(localStorage)` enumeration therefore missed saved guide progress.
+The same failure was reproduced locally with that adapter before changing code.
+The implementation now snapshots keys using the standard Storage API. Both the
+browser implementation and adapter retain the original rename, deletion,
+remote-Bit isolation and destination-preservation assertions. No CI checks or
+assertions were disabled.
