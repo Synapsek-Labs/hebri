@@ -2491,6 +2491,7 @@ export interface Translations {
     restartAgain: string
     openLogs: string
     telegramQr: {
+      manualSetupHelp: string
       title: string
       subtitle: string
       quickSetup: string

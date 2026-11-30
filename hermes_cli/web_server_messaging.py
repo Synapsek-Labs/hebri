@@ -23,33 +23,33 @@ _log = logging.getLogger("hermes_cli.web_server")
 # and pulls required_env from a plugin's PlatformEntry when available.
 _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     "telegram": {
-        "name": "Telegram", "description": "Run Hermes from Telegram DMs, groups, and topics.",
+        "name": "Telegram", "description": "Run Hebri from Telegram DMs, groups, and topics.",
         "docs_url": "https://core.telegram.org/bots/features#botfather",
         "env_vars": ("TELEGRAM_BOT_TOKEN", "TELEGRAM_ALLOWED_USERS", "TELEGRAM_PROXY"),
         "required_env": ("TELEGRAM_BOT_TOKEN",),
     },
     "discord": {
-        "name": "Discord", "description": "Connect Hermes to Discord DMs, channels, and threads.",
+        "name": "Discord", "description": "Connect Hebri to Discord DMs, channels, and threads.",
         "docs_url": "https://discord.com/developers/applications",
         "env_vars": ("DISCORD_BOT_TOKEN", "DISCORD_ALLOWED_USERS"),
         "required_env": ("DISCORD_BOT_TOKEN",),
     },
     "slack": {
         "name": "Slack",
-        "description": "Use Hermes from Slack via Socket Mode. Add allowed Slack member IDs so connected bots can respond.",
+        "description": "Use Hebri from Slack via Socket Mode. Add allowed Slack member IDs so connected bots can respond.",
         "docs_url": "https://api.slack.com/apps",
         "env_vars": ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN", "SLACK_ALLOWED_USERS"),
         "required_env": ("SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"),
     },
     "mattermost": {
         "name": "Mattermost",
-        "description": "Connect Hermes to Mattermost channels and direct messages.",
+        "description": "Connect Hebri to Mattermost channels and direct messages.",
         "docs_url": "https://mattermost.com/deploy/",
         "env_vars": ("MATTERMOST_URL", "MATTERMOST_TOKEN", "MATTERMOST_ALLOWED_USERS"),
         "required_env": ("MATTERMOST_URL", "MATTERMOST_TOKEN"),
     },
     "matrix": {
-        "name": "Matrix", "description": "Use Hermes in Matrix rooms and direct messages.",
+        "name": "Matrix", "description": "Use Hebri in Matrix rooms and direct messages.",
         "docs_url": "https://matrix.org/ecosystem/servers/",
         "env_vars": (
             "MATRIX_HOMESERVER", "MATRIX_ACCESS_TOKEN", "MATRIX_USER_ID", "MATRIX_ALLOWED_USERS",
@@ -64,7 +64,7 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     },
     "whatsapp": {
         "name": "WhatsApp",
-        "description": "Use Hermes through the bundled WhatsApp bridge with QR-based auth.",
+        "description": "Use Hebri through the bundled WhatsApp bridge with QR-based auth.",
         "docs_url": "https://github.com/tulir/whatsmeow",
         "env_vars": (
             "WHATSAPP_ENABLED", "WHATSAPP_MODE", "WHATSAPP_DM_POLICY", "WHATSAPP_ALLOWED_USERS",
@@ -73,13 +73,13 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     },
     "homeassistant": {
         "name": "Home Assistant",
-        "description": "Control your smart home from Hermes via Home Assistant.",
+        "description": "Control your smart home from Hebri via Home Assistant.",
         "docs_url": "https://www.home-assistant.io/docs/authentication/",
         "env_vars": ("HASS_URL", "HASS_TOKEN"), "required_env": ("HASS_URL", "HASS_TOKEN"),
     },
     "email": {
-        "name": "Email", "description": "Talk to Hermes through an IMAP/SMTP mailbox.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/",
+        "name": "Email", "description": "Talk to Hebri through an IMAP/SMTP mailbox.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
         "env_vars": ("EMAIL_ADDRESS", "EMAIL_PASSWORD", "EMAIL_IMAP_HOST", "EMAIL_SMTP_HOST"),
         "required_env": ("EMAIL_ADDRESS", "EMAIL_PASSWORD", "EMAIL_IMAP_HOST", "EMAIL_SMTP_HOST"),
     },
@@ -90,13 +90,13 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
         "required_env": ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN"),
     },
     "dingtalk": {
-        "name": "DingTalk", "description": "Connect Hermes to DingTalk groups (钉钉).",
+        "name": "DingTalk", "description": "Connect Hebri to DingTalk groups (钉钉).",
         "docs_url": "https://open.dingtalk.com/document/orgapp/the-robot-development-process",
         "env_vars": ("DINGTALK_CLIENT_ID", "DINGTALK_CLIENT_SECRET"),
         "required_env": ("DINGTALK_CLIENT_ID", "DINGTALK_CLIENT_SECRET"),
     },
     "feishu": {
-        "name": "Feishu / Lark", "description": "Use Hermes inside Feishu / Lark.",
+        "name": "Feishu / Lark", "description": "Use Hebri inside Feishu / Lark.",
         "docs_url": "https://open.feishu.cn/document/uAjLw4CM/ukTMukTMukTM/reference/im-v1/intro",
         "env_vars": (
             "FEISHU_APP_ID", "FEISHU_APP_SECRET", "FEISHU_ENCRYPT_KEY", "FEISHU_VERIFICATION_TOKEN",
@@ -104,8 +104,8 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
         "required_env": ("FEISHU_APP_ID", "FEISHU_APP_SECRET"),
     },
     "google_chat": {
-        "name": "Google Chat", "description": "Connect Hermes to Google Chat via Cloud Pub/Sub.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/google_chat",
+        "name": "Google Chat", "description": "Connect Hebri to Google Chat via Cloud Pub/Sub.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "wecom": {
         "name": "WeCom (group bot)", "description": "Send-only WeCom group bot via webhook.",
@@ -126,13 +126,13 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     "weixin": {
         "name": "Weixin / WeChat (Personal)",
         "description": "Connect a personal WeChat account through Tencent's iLink Bot API.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/weixin/",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
         "env_vars": ("WEIXIN_ACCOUNT_ID", "WEIXIN_TOKEN", "WEIXIN_BASE_URL"),
         "required_env": ("WEIXIN_ACCOUNT_ID", "WEIXIN_TOKEN"),
     },
     "bluebubbles": {
         "name": "BlueBubbles (iMessage)",
-        "description": "Use Hermes through iMessage via a BlueBubbles server.",
+        "description": "Use Hebri through iMessage via a BlueBubbles server.",
         "docs_url": "https://bluebubbles.app/",
         "env_vars": (
             "BLUEBUBBLES_SERVER_URL", "BLUEBUBBLES_PASSWORD", "BLUEBUBBLES_ALLOWED_USERS",
@@ -140,7 +140,7 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
         "required_env": ("BLUEBUBBLES_SERVER_URL", "BLUEBUBBLES_PASSWORD"),
     },
     "qqbot": {
-        "name": "QQ Bot", "description": "Connect Hermes to a QQ Bot from the QQ Open Platform.",
+        "name": "QQ Bot", "description": "Connect Hebri to a QQ Bot from the QQ Open Platform.",
         "docs_url": "https://q.qq.com",
         "env_vars": ("QQ_APP_ID", "QQ_CLIENT_SECRET", "QQ_ALLOWED_USERS"),
         "required_env": ("QQ_APP_ID", "QQ_CLIENT_SECRET"),
@@ -149,44 +149,44 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     # plugin registry. Only the docs link needs an override here so the
     # Channels page can point at the Microsoft Teams setup guide.
     "teams": {
-        "description": "Connect Hermes to Microsoft Teams chats via the Bot Framework.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/teams",
+        "description": "Connect Hebri to Microsoft Teams chats via the Bot Framework.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     # Bundled platform plugins: name comes from the plugin registry label;
     # give each a human description (the registry's install_hint is a
     # dependency note, not a description) and a docs link.
     "irc": {
-        "description": "Relay messages between an IRC channel (or DMs) and Hermes.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/irc",
+        "description": "Relay messages between an IRC channel (or DMs) and Hebri.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "line": {
-        "description": "Use Hermes from LINE via the LINE Messaging API webhook.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/line",
+        "description": "Use Hebri from LINE via the LINE Messaging API webhook.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "ntfy": {
-        "description": "Chat with Hermes over ntfy push topics (ntfy.sh or self-hosted).",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/ntfy",
+        "description": "Chat with Hebri over ntfy push topics (ntfy.sh or self-hosted).",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "photon": {
-        "description": "Use Hermes through iMessage via Photon's managed Spectrum platform.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/photon",
+        "description": "Use Hebri through iMessage via Photon's managed Spectrum platform.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "raft": {
         "description": "Join a Raft workspace as an external agent.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/raft",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "simplex": {
-        "description": "Talk to Hermes over SimpleX Chat via a local simplex-chat daemon.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/simplex",
+        "description": "Talk to Hebri over SimpleX Chat via a local simplex-chat daemon.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "yuanbao": {
-        "name": "Yuanbao (元宝)", "description": "Connect Hermes to Tencent Yuanbao.", "docs_url": "",
+        "name": "Yuanbao (元宝)", "description": "Connect Hebri to Tencent Yuanbao.", "docs_url": "",
         "required_env": (),
     },
     "api_server": {
         "name": "API server",
-        "description": "Expose Hermes as an OpenAI-compatible HTTP API for tools like Open WebUI.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/",
+        "description": "Expose Hebri as an OpenAI-compatible HTTP API for tools like Open WebUI.",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
         "env_vars": (
             "API_SERVER_ENABLED", "API_SERVER_KEY", "API_SERVER_PORT", "API_SERVER_HOST",
             "API_SERVER_MODEL_NAME",
@@ -196,23 +196,23 @@ _PLATFORM_OVERRIDES: dict[str, dict[str, Any]] = {
     "webhook": {
         "name": "Webhooks",
         "description": "Receive events from GitHub, GitLab, and other webhook sources.",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/webhooks/",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
         "env_vars": ("WEBHOOK_ENABLED", "WEBHOOK_PORT", "WEBHOOK_SECRET"), "required_env": (),
     },
     "msgraph_webhook": {
         "name": "Microsoft Graph Webhook",
         "description": "Receive Microsoft Graph change notifications (Teams meetings, Outlook, …).",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/msgraph-webhook",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
         "required_env": (),
     },
     "whatsapp_cloud": {
         "name": "WhatsApp Cloud API",
-        "description": "Use Hermes via Meta's hosted WhatsApp Cloud API (no local bridge).",
-        "docs_url": "https://synapseklabs.org/docs/user-guide/messaging/whatsapp-cloud",
+        "description": "Use Hebri via Meta's hosted WhatsApp Cloud API (no local bridge).",
+        "docs_url": "https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md",
     },
     "relay": {
         "name": "Relay (experimental)",
-        "description": "Generic relay adapter fronted by the Hermes Relay connector.",
+        "description": "Generic relay adapter fronted by the a separately configured relay connector.",
         "docs_url": "", "required_env": (),
     },
 }
@@ -373,7 +373,9 @@ def _restart_gateway_after_whatsapp_onboarding(profile: Optional[str] = None) ->
     return _restart_gateway_after(profile, what="WhatsApp onboarding", label="WhatsApp onboarding")
 
 
-_TELEGRAM_ONBOARDING_DEFAULT_URL = "https://synapseklabs.org"
+# Hebri does not operate a managed-bot pairing service. Never treat the
+# marketing website (or the upstream provider) as an authentication endpoint.
+_TELEGRAM_ONBOARDING_DEFAULT_URL = ""
 _TELEGRAM_ONBOARDING_USER_AGENT = f"HebriDashboard/{__version__}"
 
 
@@ -382,6 +384,8 @@ class _TelegramOnboardingPairing:
     poll_token: str
     expires_at: str
     expires_at_ts: float
+    profile_home: str = ""
+    service_url: str = ""
     bot_token: str | None = None
     bot_username: str | None = None
     owner_user_id: str | None = None
@@ -392,7 +396,8 @@ _telegram_onboarding_lock = threading.RLock()
 
 
 def _telegram_onboarding_base_url() -> str:
-    return os.getenv("TELEGRAM_ONBOARDING_URL", _TELEGRAM_ONBOARDING_DEFAULT_URL).strip().rstrip("/")
+    from hermes_cli.telegram_managed_bot import telegram_onboarding_url
+    return telegram_onboarding_url()
 
 
 def _telegram_onboarding_error_message(error: str, fallback: str) -> str:
@@ -406,7 +411,7 @@ def _telegram_onboarding_error_message(error: str, fallback: str) -> str:
     }.get(error, fallback)
 
 
-_TELEGRAM_UNAVAILABLE = "Telegram setup service is unavailable. Try again shortly."
+_TELEGRAM_UNAVAILABLE = "Telegram QR setup is unavailable. Create a bot with @BotFather and enter its token and your allowed user IDs in Hebri."
 _TELEGRAM_INVALID = "Telegram setup service returned an invalid response."
 
 
@@ -414,6 +419,9 @@ def _telegram_onboarding_request_sync(
     method: str, path: str, *, body: dict[str, Any] | None = None, bearer_token: str | None = None
 ) -> dict[str, Any]:
     import httpx
+    base_url = _telegram_onboarding_base_url()
+    if not base_url:
+        raise HTTPException(status_code=503, detail=_TELEGRAM_UNAVAILABLE)
     headers = {"Accept": "application/json", "User-Agent": _TELEGRAM_ONBOARDING_USER_AGENT}
     request_kwargs: dict[str, Any] = {}
     if body is not None:
@@ -422,16 +430,18 @@ def _telegram_onboarding_request_sync(
     if bearer_token:
         headers["Authorization"] = f"Bearer {bearer_token}"
     try:
-        with httpx.Client(timeout=httpx.Timeout(10.0)) as client:
-            response = client.request(method, f"{_telegram_onboarding_base_url()}{path}", headers=headers, **request_kwargs)
+        with httpx.Client(timeout=httpx.Timeout(10.0), follow_redirects=False) as client:
+            response = client.request(method, f"{base_url}{path}", headers=headers, **request_kwargs)
             response.raise_for_status()
     except httpx.HTTPStatusError as exc:
         try:
             parsed = exc.response.json()
         except Exception:
             parsed = {}
+        if not isinstance(parsed, dict):
+            parsed = {}
         error = str(parsed.get("error") or parsed.get("status") or "")
-        detail = _telegram_onboarding_error_message(error, "Telegram setup service returned an error.")
+        detail = _telegram_onboarding_error_message(error, _TELEGRAM_UNAVAILABLE)
         if error in {"expired", "claimed"}:
             status_code = 410
         else:

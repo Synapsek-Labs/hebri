@@ -611,7 +611,7 @@ export default function ChannelsPage() {
                     >
                       Test
                     </Button>
-                    {platform.id !== "telegram" && (
+                    {(platform.id !== "telegram" || platform.telegram_setup?.qr_available !== true) && (
                       <Button
                         size="sm"
                         className="uppercase"
@@ -623,7 +623,12 @@ export default function ChannelsPage() {
                     )}
                   </div>
                 </div>
-                {platform.id === "telegram" && (
+                {platform.id === "telegram" && platform.telegram_setup?.qr_available !== true && (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    QR setup is unavailable. Choose Configure to enter your BotFather token and allowed Telegram user IDs.
+                  </p>
+                )}
+                {platform.id === "telegram" && platform.telegram_setup?.qr_available === true && (
                   <TelegramOnboardingPanel
                     onManualSetup={() => openConfig(platform)}
                     onChanged={load}
@@ -1279,8 +1284,7 @@ function TelegramOnboardingPanel({
           Choose how to connect your Telegram bot
         </span>
         <span className="text-xs text-muted-foreground">
-          Both options connect a bot you control and save its credentials only to
-          this Hebri installation.
+          Manual setup saves the token in this Hebri installation. QR setup uses an external service that handles the bot credential.
         </span>
       </div>
 
@@ -1290,11 +1294,10 @@ function TelegramOnboardingPanel({
             <span className="text-xs font-medium uppercase text-foreground">
               Quick setup
             </span>
-            <Badge tone="success">recommended</Badge>
+
           </div>
           <p className="text-xs text-muted-foreground">
-            Scan a QR code and confirm in Telegram. Hebri creates the bot and
-            detects your Telegram user ID automatically.
+            The configured external service manages bot creation. Review its operator before continuing.
           </p>
           <Button
             size="sm"

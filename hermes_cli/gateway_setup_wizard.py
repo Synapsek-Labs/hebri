@@ -255,6 +255,10 @@ def _prompt_unauthorized_access(platform_key: str) -> None:
 
 def _telegram_auto_setup(token_var: str) -> tuple[bool, object]:
     """Offer the managed-bot QR flow. Returns (token_saved, owner_user_id)."""
+    from hermes_cli.telegram_managed_bot import telegram_onboarding_url
+    if not telegram_onboarding_url():
+        _gw().print_info("  Use @BotFather to create your bot. QR setup is not configured for this installation.")
+        return False, None
     print()
     _gw()._print_info_lines(
         "  Telegram can be configured automatically with a managed bot:",
