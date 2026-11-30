@@ -317,6 +317,7 @@ export function ArtifactsView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
 
   return (
     <PageSearchShell
+      data-tour="artifact-page"
       {...props}
       activeTab={kindFilter}
       onSearchChange={setQuery}

@@ -3,7 +3,7 @@ import http from 'node:http'
 
 import { generatePkcePair, generateState } from './native-oauth'
 import type { AccountSnapshot, SynapsekAccountView } from './synapsek-account-types'
-import { managedInferenceJson } from './synapsek-inference-bridge'
+import { managedInferenceJson, managedInferenceStream } from './synapsek-inference-bridge'
 
 export interface AccountConfig {
   version: 1
@@ -182,6 +182,10 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
   }
 
   const usage = value.usage
+  if (b.personalPricingRevision !== undefined &&
+      (typeof b.personalPricingRevision !== 'string' || !/^[a-z0-9_]{1,80}$/.test(b.personalPricingRevision))) {
+    throw new AccountError('invalid_account_response')
+  }
   let safeUsage: AccountSnapshot['usage']
 
   if (usage !== undefined) {
@@ -200,13 +204,23 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
       throw new AccountError('invalid_account_response')
     }
 
+    const spend = usage.modelSpend
+    if (usage.hasPurchasedCredits !== undefined && typeof usage.hasPurchasedCredits !== 'boolean') {
+      throw new AccountError('invalid_account_response')
+    }
+    if (spend !== undefined && (spend?.basis !== 'paid_period' ||
+        typeof spend.availableUsd !== 'number' || !Number.isFinite(spend.availableUsd) || spend.availableUsd < 0)) {
+      throw new AccountError('invalid_account_response')
+    }
     safeUsage = {
       period: usage.period,
       remainingIncludedCredits: usage.remainingIncludedCredits,
       reservedIncludedCredits: usage.reservedIncludedCredits,
       purchasedAvailableCredits: usage.purchasedAvailableCredits,
       monthTokens: usage.monthTokens,
-      debtCredits: usage.debtCredits
+      debtCredits: usage.debtCredits,
+      ...(usage.hasPurchasedCredits === undefined ? {} : { hasPurchasedCredits: usage.hasPurchasedCredits }),
+      ...(spend ? { modelSpend: { availableUsd: spend.availableUsd, basis: 'paid_period' as const } } : {})
     }
   }
 
@@ -221,6 +235,7 @@ export function parseAccountSnapshot(value: any): AccountSnapshot {
       sku: b.sku,
       status: b.status,
       accessSource: b.accessSource,
+      ...(b.personalPricingRevision ? { personalPricingRevision: b.personalPricingRevision } : {}),
       includedMonthlyCredits: b.includedMonthlyCredits
     }
   }
@@ -837,24 +852,29 @@ export class SynapsekAccount {
       return result
     })
   }
-  async managedRequest(action: 'models' | 'completion', body?: unknown, requestId?: string, expectedUserId?: string) {
+  async managedRequest(action: 'models' | 'completion', body?: unknown, requestId?: string, expectedUserId?: string, signal?: AbortSignal) {
+    signal?.throwIfAborted()
     const view = await this.status()
 
-    return this.exclusive(async () => {
+    const init = await this.exclusive(async () => {
       const saved = loadAccount(this.storage)
+
+      if (saved && expectedUserId && saved.userId !== expectedUserId) {
+        throw new AccountError('restart_after_account_switch')
+      }
 
       if (
         !saved ||
         !this.tokens ||
         view.state !== 'signed_in' ||
         view.account?.userId !== saved.userId ||
-        (expectedUserId && saved.userId !== expectedUserId) ||
         !view.account.managedInferenceEnabled
       ) {
         throw new AccountError('inference_not_enabled')
       }
 
-      return managedInferenceJson(`${this.origin}/api/desktop-account?action=${action}`, {
+      return {
+        signal,
         method: action === 'models' ? 'GET' : 'POST',
         headers: {
           Authorization: `Bearer ${this.tokens.accessToken}`,
@@ -862,8 +882,13 @@ export class SynapsekAccount {
           ...(requestId ? { 'Idempotency-Key': requestId } : {})
         },
         ...(action === 'completion' ? { body: JSON.stringify(body) } : {})
-      })
+      }
     })
+    // Validate/copy credentials under the account lock, never hold it while a
+    // model generates. Server-side session revocation remains authoritative.
+    const request = action === 'completion' && (body as any)?.stream === true ? managedInferenceStream : managedInferenceJson
+    signal?.throwIfAborted()
+    return request(`${this.origin}/api/desktop-account?action=${action}`, init)
   }
   async connectorRequest(body: unknown, expectedUserId?: string) {
     if (!body || typeof body !== 'object' || JSON.stringify(body).length > 24_000) {
