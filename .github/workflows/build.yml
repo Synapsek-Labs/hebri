@@ -64,6 +64,7 @@ jobs:
         run: >-
           bash scripts/run_tests.sh tests/agent/test_context_floor_profiles.py
           tests/plugins/test_local_context_engines.py tests/agent/test_long_context_continuity.py
+          tests/plugins/test_keel_project_continuity.py
           tests/agent/test_memory_only_compaction_guard.py --tb=short
       - name: Test retired skills, credential redaction and advisor liveness
         run: >-
