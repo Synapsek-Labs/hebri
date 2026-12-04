@@ -26,15 +26,77 @@ afterEach(() => {
 })
 
 describe('Synapsek account controls', () => {
+  it.each([true, false])('welcome requires explicit activation and account access: %s', async enabled => {
+    const bridge = vi.fn(async (operation: string) => ({
+      ok: true as const,
+      value:
+        operation === 'status'
+          ? { state: 'signed_out' as const }
+          : {
+              state: 'signed_in' as const,
+              account: { userId: 'welcome-user', email: 'welcome@example.com', managedInferenceEnabled: enabled }
+            }
+    }))
+
+    window.hermesDesktop = { ...previous, synapsekAccount: bridge } as NonNullable<typeof window.hermesDesktop>
+    const onReady = vi.fn(async () => {})
+    render(
+      <SynapsekAccountSettings onboarding={{ scope: { connectionId: null, profile: 'welcome-profile' }, onReady }} />
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Synapsek' }))
+    await screen.findByText('welcome@example.com')
+    expect(setMainModelAssignment).not.toHaveBeenCalled()
+    expect(onReady).not.toHaveBeenCalled()
+
+    if (!enabled) {
+      expect(screen.queryByRole('button', { name: 'Start chatting' })).toBeNull()
+
+      return
+    }
+
+    vi.mocked(setMainModelAssignment).mockRejectedValueOnce(new Error('connection interrupted'))
+    fireEvent.click(screen.getByRole('button', { name: 'Start chatting' }))
+    await screen.findByRole('alert')
+    expect(onReady).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Start chatting' }))
+    await waitFor(() => expect(onReady).toHaveBeenCalledOnce())
+    expect(setMainModelAssignment).toHaveBeenLastCalledWith(
+      { provider: 'synapsek', model: 'synapsek-auto' },
+      { connectionId: null, profile: 'welcome-profile' }
+    )
+  })
   it.each([5.728, 0, undefined])('shows tokens without disclosing the internal plan balance: %s', async balance => {
-    window.hermesDesktop = { ...previous, synapsekAccount: vi.fn(async () => ({ ok: true, value: {
-      state: 'signed_in', account: {
-        userId: '11111111-1111-4111-8111-111111111111', email: 'qa@example.com', managedInferenceEnabled: true,
-        billing: { plan: 'base', sku: 'plus', status: 'active', accessSource: 'stripe', includedMonthlyCredits: 0, personalPricingRevision: 'personal_20261121' },
-        usage: { period: '2026-11', remainingIncludedCredits: 2148, reservedIncludedCredits: 0, purchasedAvailableCredits: 0, monthTokens: 1234, debtCredits: 0,
-          ...(balance === undefined ? {} : { modelSpend: { availableUsd: balance, basis: 'paid_period' } }) }
-      }
-    } })) } as unknown as NonNullable<typeof window.hermesDesktop>
+    window.hermesDesktop = {
+      ...previous,
+      synapsekAccount: vi.fn(async () => ({
+        ok: true,
+        value: {
+          state: 'signed_in',
+          account: {
+            userId: '11111111-1111-4111-8111-111111111111',
+            email: 'qa@example.com',
+            managedInferenceEnabled: true,
+            billing: {
+              plan: 'base',
+              sku: 'plus',
+              status: 'active',
+              accessSource: 'stripe',
+              includedMonthlyCredits: 0,
+              personalPricingRevision: 'personal_20261121'
+            },
+            usage: {
+              period: '2026-11',
+              remainingIncludedCredits: 2148,
+              reservedIncludedCredits: 0,
+              purchasedAvailableCredits: 0,
+              monthTokens: 1234,
+              debtCredits: 0,
+              ...(balance === undefined ? {} : { modelSpend: { availableUsd: balance, basis: 'paid_period' } })
+            }
+          }
+        }
+      }))
+    } as unknown as NonNullable<typeof window.hermesDesktop>
     render(<SynapsekAccountSettings />)
     expect(await screen.findByText('Tokens used this month')).toBeTruthy()
     expect(screen.queryByText('2,148')).toBeNull()
@@ -46,7 +108,11 @@ describe('Synapsek account controls', () => {
   })
   it('shows pending account status without premature sign-in controls', async () => {
     let resolve!: (value: any) => void
-    const pending = new Promise<any>(r => { resolve = r })
+
+    const pending = new Promise<any>(r => {
+      resolve = r
+    })
+
     window.hermesDesktop = { ...previous, synapsekAccount: () => pending } as NonNullable<typeof window.hermesDesktop>
     render(<SynapsekAccountSettings />)
     expect(screen.getByRole('status').textContent).toBe(accountCopy.en.working)

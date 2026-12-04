@@ -62,12 +62,8 @@ export interface DesktopOnboardingState {
   providers: null | OAuthProvider[]
   reason: null | string
   requested: boolean
-  /** True when the user explicitly chose "I'll choose a provider later" on the
-   *  first-run picker. Persisted to localStorage so the blocking overlay never
-   *  re-nags on subsequent launches — the user can connect a provider any time
-   *  from Settings → Providers (or the model picker's "Add provider"). Distinct
-   *  from `configured`: the app still has no usable provider, so chat won't work
-   *  until one is connected; we just stop forcing the choice up front. */
+  /** The user deferred setup in this window. Never persisted: reopening an
+   * unconfigured app must offer provider setup again. */
   firstRunSkipped: boolean
   /** True when the user explicitly opened the provider selector to add /
    *  switch providers from an already-configured app (e.g. via the model
@@ -130,18 +126,6 @@ function writeCachedConfigured(value: boolean) {
   }
 }
 
-function readCachedSkipped(): boolean {
-  if (typeof window === 'undefined') {
-    return false
-  }
-
-  try {
-    return window.localStorage.getItem(SKIP_CACHE_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 function writeCachedSkipped(value: boolean) {
   if (typeof window === 'undefined') {
     return
@@ -165,7 +149,7 @@ const INITIAL: DesktopOnboardingState = {
   providers: null,
   reason: null,
   requested: false,
-  firstRunSkipped: readCachedSkipped(),
+  firstRunSkipped: false,
   manual: false,
   localEndpoint: false,
   freeTierReady: false
@@ -663,15 +647,11 @@ export function completeDesktopOnboarding() {
   })
 }
 
-// "I'll choose a provider later" on the first-run picker. Persists the skip so
-// the blocking overlay never re-nags on future launches, and dismisses it now
-// so the user lands in the app. Chat won't work until a provider is connected
-// (from Settings → Providers or the model picker's "Add provider") — this only
-// stops forcing the choice up front. Distinct from completeDesktopOnboarding,
-// which marks the app actually configured.
+// Defer for this window only. Also remove the old permanent skip so existing
+// installations regain provider setup after restarting without a provider.
 export function dismissFirstRunOnboarding() {
   clearPoll()
-  writeCachedSkipped(true)
+  writeCachedSkipped(false)
   patch({
     firstRunSkipped: true,
     requested: false,
@@ -684,6 +664,23 @@ export function dismissFirstRunOnboarding() {
 
 export function setOnboardingMode(mode: OnboardingMode) {
   patch({ mode })
+}
+
+// Explicit activation must also work in the manually opened provider picker.
+// A late readiness response must not dismiss a newer or abandoned setup screen.
+export async function confirmSynapsekOnboarding(ctx: OnboardingContext, stillWanted: () => boolean) {
+  const runtime = await checkRuntime(ctx, 'synapsek')
+
+  if (!stillWanted()) {
+    return
+  }
+
+  if (!runtime.ready || runtime.source !== 'runtime_check') {
+    throw new Error('Provider is not ready')
+  }
+
+  completeDesktopOnboarding()
+  ctx.onCompleted?.()
 }
 
 /**
