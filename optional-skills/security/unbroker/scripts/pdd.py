@@ -361,23 +361,8 @@ def cmd_brokers(args) -> None:
 
 
 def cmd_refresh_brokers(args) -> None:
-    res = badbool.refresh(paths_mod.brokers_cache_path())
-    curated_ids = {b["id"] for b in brokers_mod._load_curated()}
-    new = [b["id"] for b in brokers_mod.load_live_cache() if b["id"] not in curated_ids]
-    out = {**res, "curated": len(curated_ids), "new_from_live": len(new),
-           "people_search_total": len(brokers_mod.load_all()),
-           "note": "Live records have confidence=auto; verify their opt-out URL before acting."}
-    if not getattr(args, "no_registry", False):
-        try:
-            reg = registry.refresh_all(paths_mod.registry_cache_path())
-            out["registry"] = {"total": reg["total"], "sources": reg["sources"],
-                               "portals": reg["portals"],
-                               "note": "Coverage lane worked via the CA DROP one-shot + CCPA email, "
-                                       "not the people-search scan. VT/OR/TX are search portals (no "
-                                       "bulk export); CA is the superset. See `drop` and `registry`."}
-        except Exception as exc:  # noqa: BLE001 - registry pull is best-effort
-            out["registry_error"] = str(exc)
-    _out(out)
+    badbool.refresh()  # Compatibility command fails without network access.
+
 
 
 def cmd_registry(args) -> None:
@@ -904,6 +889,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> None:
     args = build_parser().parse_args(argv)
+    if args.func not in {cmd_status, cmd_report, cmd_brokers, cmd_refresh_brokers}:
+        sys.exit("Unbroker automation is retired in Hebri. Existing request histories "
+                 "remain available through status/report; no new requests are sent.")
     try:
         args.func(args)
     except (PermissionError, ValueError, RuntimeError, FileNotFoundError) as exc:

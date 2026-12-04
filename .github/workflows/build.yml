@@ -62,6 +62,13 @@ jobs:
           bash scripts/run_tests.sh tests/scripts/test_signing_secret_migration.py --tb=short
       - name: Test profile isolation and real context-engine lifecycle
         run: bash scripts/run_tests.sh tests/agent/test_context_floor_profiles.py tests/plugins/test_local_context_engines.py --tb=short
+      - name: Test retired skills, credential redaction and advisor liveness
+        run: >-
+          bash scripts/run_tests.sh
+          tests/skills/test_unbroker_retirement.py
+          tests/hermes_cli/test_mcp_list_redaction.py
+          tests/agent/test_moa_liveness.py
+          --tb=short
       - name: Test managed connector discovery and execution
         run: >-
           bash scripts/run_tests.sh
@@ -113,7 +120,7 @@ jobs:
     if: always() && needs.context-regressions.result == 'success' && needs.keel-memory.result == 'success' && (needs.validate-version.result == 'success' || needs.validate-version.result == 'skipped')
     runs-on: ubuntu-24.04
     # A cold Node 26 install can take 5+ minutes and the inherited 8,500-test
-    # renderer suite takes another 12–15 on hosted Linux. Keep a hard ceiling,
+    # renderer suite takes another 12â€“15 on hosted Linux. Keep a hard ceiling,
     # but leave enough room for the complete gate to finish instead of being
     # canceled while tests are still passing.
     timeout-minutes: 35
@@ -124,7 +131,7 @@ jobs:
           node-version: 26
           cache: npm
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm run install:locked
       - name: Review dependency changes
         if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
@@ -140,7 +147,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             set +e
-            output="$(npm audit --package-lock-only --audit-level=low 2>&1)"
+            output="$(npm run audit:all 2>&1)"
             status=$?
             set -e
             printf '%s\n' "$output"
@@ -156,6 +163,8 @@ jobs:
             }
             sleep $((attempt * 5))
           done
+      - name: Verify patched native archive compatibility
+        run: node --test scripts/tests/tar-build-compat.test.cjs
       - name: Verify release signing boundaries
         run: node --test scripts/tests/release-signing.test.mjs
       - name: Type-check desktop application
@@ -183,7 +192,7 @@ jobs:
           node-version: 26
           cache: npm
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm run install:locked
       - name: Test Windows managed-Python bootstrap recovery
         shell: pwsh
         run: |
@@ -252,7 +261,7 @@ jobs:
           node-version: 26
           cache: npm
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm run install:locked
       - name: Test Windows managed-Python bootstrap recovery
         shell: pwsh
         run: |
@@ -367,7 +376,7 @@ jobs:
           node-version: 26
           cache: npm
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm run install:locked
       - name: Validate macOS entitlement property lists
         working-directory: apps/desktop
         run: plutil -lint electron/entitlements.mac.plist electron/entitlements.mac.inherit.plist
@@ -418,7 +427,7 @@ jobs:
           node-version: 26
           cache: npm
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm run install:locked
       - name: Validate macOS entitlement property lists
         working-directory: apps/desktop
         run: plutil -lint electron/entitlements.mac.plist electron/entitlements.mac.inherit.plist
@@ -519,7 +528,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libx11-dev libxi-dev
       - name: Install workspace dependencies
-        run: npm ci
+        run: npm run install:locked
       - name: Build Linux packages (AppImage + DEB + RPM)
         working-directory: apps/desktop
         run: npm run dist:linux -- --publish never

@@ -13,7 +13,7 @@ import hashlib
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
-from agent.skill_utils import is_excluded_skill_path
+from agent.skill_utils import is_excluded_skill_path, RETIRED_SKILLS
 from tools.skills_guard import ScanResult, content_hash
 from tools.skills_hub_github import GitHubAuth
 from tools.skills_hub_models import (
@@ -60,6 +60,8 @@ def _resolve_lock_install_path(install_path: str, skill_name: str) -> Path:
 def quarantine_bundle(bundle: SkillBundle) -> Path:
     """Write a skill bundle to the quarantine directory for scanning."""
     from tools.skills_hub import _quarantine_dir, ensure_hub_dirs
+    if bundle.name.casefold() in RETIRED_SKILLS:
+        raise ValueError(f"Skill '{bundle.name}' is retired in Hebri; installation is disabled")
     ensure_hub_dirs()
     skill_name = _validate_skill_name(bundle.name)
     # Validate every path before touching disk so a bad member aborts cleanly.
@@ -147,6 +149,8 @@ def install_from_quarantine(
     """Move a scanned skill from quarantine into the skills directory."""
     from tools.skills_hub import HubLockFile, _quarantine_dir, _skills_dir, append_audit_log
     safe_skill_name = _validate_skill_name(skill_name)
+    if safe_skill_name.casefold() in RETIRED_SKILLS or bundle.name.casefold() in RETIRED_SKILLS:
+        raise ValueError(f"Skill '{safe_skill_name}' is retired in Hebri; installation is disabled")
     safe_category = _validate_install_parent_path(category) if category else ""
     quarantine_resolved = quarantine_path.resolve()
     if not quarantine_resolved.is_relative_to(_quarantine_dir().resolve()):

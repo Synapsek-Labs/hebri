@@ -1,14 +1,20 @@
 {
   "generated_at": "2026-11-06T14:38:43.482495+00:00",
-  "skill_count": 104748,
+  "skill_count": 104747,
   "counts": {
-    "official": 163,
+    "official": 162,
     "skills.sh": 20000,
     "github": 1114,
     "clawhub": 82487,
     "browse-sh": 479,
     "lobehub": 505
   },
-  "sha256": "41755e51fbb039fb55b4ebacc295b3e6192359e962d7462cf8c4762520f2ffd9",
-  "bytes": 44830180
+  "sha256": "2f12462b99cf59297af8c2e2c87675221d11d8ae645e622b010c26c0860f4ca7",
+  "bytes": 44829837,
+  "hebri_filter": {
+    "removed": [
+      "unbroker"
+    ],
+    "reason": "Retired broker dataset; no automated reinstallation"
+  }
 }

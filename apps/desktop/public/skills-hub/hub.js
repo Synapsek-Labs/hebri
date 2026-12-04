@@ -10,7 +10,10 @@ let ALL = [], SHOWN = 0, VIEW = [];
 // Catalog ships with Hebri. No website endpoint or account is used.
 Promise.resolve(window.HEBRI_SKILLS_INDEX).then(d => {
   if (!Array.isArray(d.skills) || !d.skills.length) throw new Error("Empty or invalid catalog");
-  const skills = d.skills;
+  // Keep retired entries hidden even if an older catalog is restored locally.
+  const skills = d.skills.filter(s =>
+    String(s.name || "").toLowerCase() !== "unbroker" &&
+    String(s.identifier || "").replace(/\/+$/, "").split("/").pop().toLowerCase() !== "unbroker");
   document.getElementById("sub").textContent =
     skills.length.toLocaleString() + " skills · index v" + (d.version ?? "?") +
     " · built " + (d.generated_at || "unknown");
