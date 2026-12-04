@@ -5322,6 +5322,7 @@ export const es = defineLocale({
       thoughtBriefly: 'Pensó brevemente',
       thoughtFor: duration => `Pensó durante ${duration}`,
       turnDuration: duration => `Este turno tomó ${duration}`,
+      turnFinishedAt: time => `Finalizado: ${time}`,
       today: time => `Hoy, ${time}`,
       yesterday: time => `Ayer, ${time}`,
       copy: 'Copiar',

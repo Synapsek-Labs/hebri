@@ -572,6 +572,12 @@ The detailed state contract lives in the scoped
 
 ## Provider welcome
 
+Chat requests always show their local date/time. Final replies show elapsed turn
+time and when they ended, outside hover-only controls. This is elapsed wall time
+(including tool execution and approval waits), not CPU time. Detailed per-tool
+timestamps still use `display.timestamps`. Saved timings are display metadata;
+older history without timings stays unknown instead of estimating from message gaps.
+
 After installation, an unconfigured runtime opens two choices: Use Synapsek
 or Use my own provider. Synapsek uses the existing native account bridge inline,
 then an explicit Start chatting action selects the managed provider for the

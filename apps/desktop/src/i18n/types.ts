@@ -4112,6 +4112,7 @@ export interface Translations {
       thoughtBriefly: string
       thoughtFor: (duration: string) => string
       turnDuration: (duration: string) => string
+      turnFinishedAt: (time: string) => string
       today: (time: string) => string
       yesterday: (time: string) => string
       copy: string

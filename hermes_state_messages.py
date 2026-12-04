@@ -404,6 +404,24 @@ class SessionMessagesMixin:
             return True
         return self._execute_write(_do)
 
+    def set_message_turn_timing(self, session_id: str, row_id: int, timing: Dict[str, Any]) -> bool:
+        """Attach display-only timing to an exact assistant row, preserving other metadata."""
+        import math
+        if any(type(timing.get(key)) not in (int, float) or not math.isfinite(timing[key])
+               or timing[key] < 0 for key in ("duration_s", "completed_at")):
+            return False
+        def _do(conn):
+            row = conn.execute(
+                "SELECT display_metadata FROM messages WHERE id = ? AND session_id = ? AND role = 'assistant'",
+                (row_id, session_id)).fetchone()
+            if row is None:
+                return False
+            meta = self._decode_display_metadata(row[0]) or {}
+            meta["turn_timing"] = {key: timing[key] for key in ("duration_s", "completed_at")}
+            conn.execute(_SET_DISPLAY_META_SQL, (self._encode_display_metadata(meta), row_id))
+            return True
+        return self._execute_write(_do)
+
     def _reaction_list(self, meta: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
         """Well-formed (dict) reactions stored under ``REACTIONS_METADATA_KEY``."""
         reactions = (meta or {}).get(self.REACTIONS_METADATA_KEY)
