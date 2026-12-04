@@ -2846,8 +2846,14 @@ class ContextCompressor(SummaryDispatchMixin, MicroCompactionMixin, ContextEngin
         transcript the anchor does not cover (first request, rewind/edit-resend, reloaded history):
         the next response re-anchors it. It never defers once the provider has proven it omits
         usage, or the estimate would be the only signal and compression could never fire (#2153);
-        the overflow handler compacts reactively in every case."""
+        reactive recovery remains the backstop for providers that reject overflow.
+        Local chat-completions servers may silently truncate instead, so they must
+        compact before sending an over-threshold transcript, including after reload."""
         if rough_tokens < self.threshold_tokens:
+            return False
+        from agent.model_metadata import is_local_endpoint
+        if (self.api_mode in ("", "chat_completions")
+                and self.base_url and is_local_endpoint(self.base_url)):
             return False
         if self.awaiting_real_usage_after_compression:
             return True
