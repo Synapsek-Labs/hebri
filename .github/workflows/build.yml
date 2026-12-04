@@ -107,6 +107,7 @@ jobs:
         run: >-
           bash scripts/run_tests.sh
           tests/plugins/test_bundled_keel.py
+          tests/plugins/test_keel_project_continuity.py
           tests/hermes_cli/test_keel_upgrade.py
           tests/hermes_cli/test_backup_uri_roundtrip.py
           tests/hermes_cli/test_backup_install_tree.py
