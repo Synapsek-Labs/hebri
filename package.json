@@ -11,7 +11,7 @@
     "tests-js"
   ],
   "scripts": {
-    "postinstall": "node scripts/patch-native-tar.mjs",
+    "postinstall": "node scripts/patch-native-tar.mjs && node scripts/patch-build-glob.mjs",
     "install:root": "npm install --workspaces=false",
     "install:web": "npm install --workspace web",
     "install:tui": "npm install --workspace ui-tui",
@@ -25,7 +25,7 @@
     "check": "npm run --ws check",
     "fix": "npm run --ws fix",
     "audit:all": "node scripts/audit-node-locks.mjs",
-    "install:locked": "npm ci --ignore-scripts && node scripts/patch-native-tar.mjs && npm rebuild esbuild node-pty get-windows electron electron-winstaller fsevents"
+    "install:locked": "npm ci --ignore-scripts && node scripts/patch-native-tar.mjs && node scripts/patch-build-glob.mjs && npm rebuild esbuild node-pty get-windows electron electron-winstaller fsevents"
   },
   "repository": {
     "type": "git",
@@ -68,6 +68,7 @@
     "sanitize-html": "2.18.1",
     "joi": "18.3.1",
     "minimatch": "11.0.10",
+    "glob": "14.0.6",
     "cross-spawn@^7": "7.1.2",
     "ws@^8": "8.23.1"
   },

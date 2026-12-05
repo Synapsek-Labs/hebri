@@ -137,6 +137,8 @@ jobs:
           cache: npm
       - name: Install workspace dependencies
         run: npm run install:locked
+      - name: Verify patched glob packaging and exclusions
+        run: node --test scripts/tests/glob-build-compat.test.cjs
       - name: Review dependency changes
         if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
@@ -198,6 +200,8 @@ jobs:
           cache: npm
       - name: Install workspace dependencies
         run: npm run install:locked
+      - name: Verify patched glob packaging and exclusions
+        run: node --test scripts/tests/glob-build-compat.test.cjs
       - name: Test Windows managed-Python bootstrap recovery
         shell: pwsh
         run: |
@@ -267,6 +271,8 @@ jobs:
           cache: npm
       - name: Install workspace dependencies
         run: npm run install:locked
+      - name: Verify patched glob packaging and exclusions
+        run: node --test scripts/tests/glob-build-compat.test.cjs
       - name: Test Windows managed-Python bootstrap recovery
         shell: pwsh
         run: |
@@ -382,6 +388,8 @@ jobs:
           cache: npm
       - name: Install workspace dependencies
         run: npm run install:locked
+      - name: Verify patched glob packaging and exclusions
+        run: node --test scripts/tests/glob-build-compat.test.cjs
       - name: Validate macOS entitlement property lists
         working-directory: apps/desktop
         run: plutil -lint electron/entitlements.mac.plist electron/entitlements.mac.inherit.plist
@@ -433,6 +441,8 @@ jobs:
           cache: npm
       - name: Install workspace dependencies
         run: npm run install:locked
+      - name: Verify patched glob packaging and exclusions
+        run: node --test scripts/tests/glob-build-compat.test.cjs
       - name: Validate macOS entitlement property lists
         working-directory: apps/desktop
         run: plutil -lint electron/entitlements.mac.plist electron/entitlements.mac.inherit.plist
@@ -534,6 +544,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends libx11-dev libxi-dev
       - name: Install workspace dependencies
         run: npm run install:locked
+      - name: Verify patched glob packaging and exclusions
+        run: node --test scripts/tests/glob-build-compat.test.cjs
       - name: Build Linux packages (AppImage + DEB + RPM)
         working-directory: apps/desktop
         run: npm run dist:linux -- --publish never
