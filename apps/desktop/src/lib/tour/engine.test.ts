@@ -128,6 +128,26 @@ describe('collectTourTargets', () => {
 })
 
 describe('runTourEngine', () => {
+  it('presents angle brackets and ampersands in descriptions and titles as ordinary text', () => {
+    const calls: string[] = []
+
+    const result = runTourEngine(
+      makeFactory(calls),
+      {},
+      {
+        kind: 'show',
+        title: 'Read <b>notes</b>',
+        text: 'Use A & B'
+      },
+      collectTourTargets,
+      document
+    )
+
+    expect(result.success).toBe(true)
+    expect(calls.some(call => call.includes('Read &lt;b&gt;notes&lt;/b&gt;') && call.includes('Use A &amp; B'))).toBe(
+      true
+    )
+  })
   it('targets answers with the page identity and its targets', () => {
     seedDom()
     const result = runTourEngine(makeFactory([]), {}, { kind: 'targets' }, collectTourTargets, document)
