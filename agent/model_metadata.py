@@ -2178,15 +2178,15 @@ def _resolve_bedrock_context_length(model: str, base_url: str) -> Optional[int]:
 
 
 def _resolve_custom_endpoint_context_length(model: str, base_url: str, api_key: str, provider: str) -> int:
-    """Steps 2-3 for a truly custom endpoint: /models, local probes, Ollama /api/show, catalog, default."""
-    context_length = _resolve_endpoint_context_length(model, base_url, api_key=api_key)
-    if context_length is not None:
-        return context_length
-    # Local endpoints: the num_ctx-aware probe first — _query_ollama_api_show is GGUF-first, which
-    # can be larger and create a false-safe compression window.
+    """Steps 2-3: loaded local runtime, /models, Ollama /api/show, catalog, default."""
+    # Loaded runtime settings must beat both /models' advertised maximum and the
+    # GGUF training window. Otherwise a 65K allocation can be mistaken for 256K.
     local_ctx = _probe_local_context_length(model, base_url, api_key, provider) if is_local_endpoint(base_url) else None
     if local_ctx:
         return local_ctx
+    context_length = _resolve_endpoint_context_length(model, base_url, api_key=api_key)
+    if context_length is not None:
+        return context_length
     # 2b. Ollama native /api/show (GGUF-first for non-local). Non-Ollama servers 404/405 quickly.
     ctx = _query_ollama_api_show(model, base_url, api_key=api_key)
     if ctx is not None:

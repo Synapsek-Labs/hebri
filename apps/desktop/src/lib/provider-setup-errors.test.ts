@@ -9,6 +9,9 @@ describe('isProviderSetupErrorMessage', () => {
     )
     expect(isProviderSetupErrorMessage('No inference provider is configured.')).toBe(true)
     expect(isProviderSetupErrorMessage('No Hebri provider is configured.')).toBe(true)
+    expect(
+      isProviderSetupErrorMessage('Hebri is not connected to any AI provider yet. Run `hebri model` to pick one.')
+    ).toBe(true)
     expect(isProviderSetupErrorMessage('set an API key (OPENROUTER_API_KEY) in ~/.hermes/.env')).toBe(true)
   })
 

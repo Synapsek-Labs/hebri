@@ -11,7 +11,7 @@
     "tests-js"
   ],
   "scripts": {
-    "postinstall": "echo '\u2705 Node dependencies installed. Run: python run_agent.py --help'",
+    "postinstall": "node scripts/patch-native-tar.mjs && node scripts/patch-build-glob.mjs",
     "install:root": "npm install --workspaces=false",
     "install:web": "npm install --workspace web",
     "install:tui": "npm install --workspace ui-tui",
@@ -23,7 +23,9 @@
     "audit:fix:web": "npm audit fix --workspace web",
     "audit:fix:tui": "npm audit fix --workspace ui-tui",
     "check": "npm run --ws check",
-    "fix": "npm run --ws fix"
+    "fix": "npm run --ws fix",
+    "audit:all": "node scripts/audit-node-locks.mjs",
+    "install:locked": "npm ci --ignore-scripts && node scripts/patch-native-tar.mjs && node scripts/patch-build-glob.mjs && npm rebuild esbuild node-pty get-windows electron electron-winstaller fsevents"
   },
   "repository": {
     "type": "git",
@@ -40,7 +42,8 @@
     "eslint-plugin-perfectionist": "5.10.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "eslint-plugin-unused-imports": "4.4.1",
-    "globals": "17.7.0"
+    "globals": "17.7.0",
+    "tar": "8.1.2"
   },
   "overrides": {
     "lodash": "4.18.1",
@@ -49,7 +52,7 @@
     "brace-expansion": "5.0.12",
     "katex": "0.18.2",
     "mermaid": "11.16.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "ip-address": "10.7.4",
     "nanoid@^3": "3.3.18",
     "nanoid@^6": "6.0.0",
@@ -60,11 +63,14 @@
     "postcss": "8.5.23",
     "postcss-selector-parser": "7.1.6",
     "shell-quote": "1.11.0",
-    "tar": "7.5.22",
+    "tar": "8.1.2",
     "follow-redirects": "1.16.2",
     "sanitize-html": "2.18.1",
     "joi": "18.3.1",
-    "minimatch": "11.0.1"
+    "minimatch": "11.0.10",
+    "glob": "14.0.6",
+    "cross-spawn@^7": "7.1.2",
+    "ws@^8": "8.23.1"
   },
   "engines": {
     "node": "^22.22.0 || ^24.11.0 || >=26.0.0",

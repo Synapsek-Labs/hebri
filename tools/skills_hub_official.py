@@ -32,13 +32,13 @@ def _entry_provider(entry: dict) -> str:
 
 
 class OptionalSkillSource(SkillSource):
-    """Skills from the repo's ``optional-skills/`` directory: official (Nous-maintained) but not
+    """Skills from the repo's ``optional-skills/`` directory: official (Synapsek-maintained) but not
     activated by default — absent from the system prompt and not copied to ~/.hermes/skills/ at
     setup. Discoverable via the Skills Hub as source "official" with "builtin" trust."""
 
     SOURCE_ID = "official"
     TRUST_LEVEL = "builtin"
-    OFFICIAL_REPO = "NousResearch/hermes-agent"
+    OFFICIAL_REPO = "Synapsek-Labs/hebri"
     OPTIONAL_SKILLS_PREFIX = "optional-skills"
 
     _parse_frontmatter = staticmethod(_parse_frontmatter)
@@ -98,6 +98,9 @@ class OptionalSkillSource(SkillSource):
     def fetch(self, identifier: str) -> Optional[SkillBundle]:
         # identifier format: "official/category/skill" or "official/skill"
         rel = self._rel(identifier)
+        from agent.skill_utils import RETIRED_SKILLS
+        if rel.rstrip('/').rsplit('/', 1)[-1] in RETIRED_SKILLS:
+            return None
         # Guard against path traversal (e.g. "official/../../etc")
         try:
             resolved = (self._optional_dir / rel).resolve()
@@ -134,6 +137,9 @@ class OptionalSkillSource(SkillSource):
 
     def inspect(self, identifier: str) -> Optional[SkillMeta]:
         skill_name = self._rel(identifier).rsplit("/", 1)[-1]
+        from agent.skill_utils import RETIRED_SKILLS
+        if skill_name in RETIRED_SKILLS:
+            return None
         for meta in self._scan_all():
             if meta.name == skill_name:
                 return meta
@@ -157,6 +163,9 @@ class OptionalSkillSource(SkillSource):
         """Fetch an optional skill straight from the live default branch. Local installs lag
         ``main``; rather than demanding ``hebri update`` first, resolve against the live repo.
         ``rel`` is ``category/skill`` (used verbatim) or a bare skill name (located via the repo tree)."""
+        from agent.skill_utils import RETIRED_SKILLS
+        if rel.rstrip('/').rsplit('/', 1)[-1] in RETIRED_SKILLS:
+            return None
         parts = _clean_rel_parts(rel.strip("/"))
         if parts is None:
             return None
@@ -196,8 +205,10 @@ class OptionalSkillSource(SkillSource):
         """``category/skill`` dirs under optional-skills/ on live main. One repo-tree call (cached
         per-process by GitHubSource + the on-disk index cache). {} when the network/API is
         unavailable — callers degrade to local-only."""
+        from agent.skill_utils import RETIRED_SKILLS
         if self._remote_dirs is not None:
-            return self._remote_dirs
+            return {d: v for d, v in self._remote_dirs.items()
+                    if d.rstrip('/').rsplit('/', 1)[-1] not in RETIRED_SKILLS}
 
         def compute():
             dirs: Dict[str, bool] = {}
@@ -212,9 +223,11 @@ class OptionalSkillSource(SkillSource):
                         dirs[rel_dir] = True
             return dirs or None
 
-        self._remote_dirs = _memo_json("official_optional_dirs", compute,
+        self._remote_dirs = _memo_json("synapsek_optional_dirs_v2", compute,
                                        valid=lambda c: isinstance(c, dict) and bool(c)) or {}
-        return self._remote_dirs
+        from agent.skill_utils import RETIRED_SKILLS
+        return {d: v for d, v in self._remote_dirs.items()
+                if d.rstrip('/').rsplit('/', 1)[-1] not in RETIRED_SKILLS}
 
     def _upstream_pointer_from_content(self, content: Union[str, bytes]) -> Optional[Dict[str, str]]:
         """Parse ``metadata.hermes.upstream: {repo: owner/name, path: ...}`` out of SKILL.md content
@@ -255,9 +268,10 @@ class OptionalSkillSource(SkillSource):
         )
 
     def _local_skill_mds(self):
+        from agent.skill_utils import RETIRED_SKILLS
         root = self._optional_dir
         return (md for md in (sorted(root.rglob("SKILL.md")) if root.is_dir() else [])
-                if not is_excluded_skill_path(md.relative_to(root), root=root))
+                if md.parent.name not in RETIRED_SKILLS and not is_excluded_skill_path(md.relative_to(root), root=root))
 
     def _find_skill_dir(self, name: str) -> Optional[Path]:
         """Find a skill directory by name anywhere in optional-skills/."""

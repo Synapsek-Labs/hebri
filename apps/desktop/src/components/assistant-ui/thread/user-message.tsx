@@ -8,6 +8,7 @@ import {
   PROCESS_NOTIFICATION_RE
 } from '@/components/assistant-ui/thread/content'
 import { ReactionBadge, ReactionPicker } from '@/components/assistant-ui/thread/message-reactions'
+import { MessageTime } from '@/components/assistant-ui/thread/message-time'
 import { BackgroundResult } from '@/components/assistant-ui/thread/system-message'
 import { MessageTimelineTimestamp } from '@/components/assistant-ui/thread/timeline-timestamp'
 import { type RestoreMessageTarget } from '@/components/assistant-ui/thread/types'
@@ -561,6 +562,9 @@ export const UserMessage: FC<{
               reactions={shownReactions}
             />
             <MessageTimelineTimestamp className="self-end pr-1.5" />
+            <div className="self-end pr-1.5">
+              <MessageTime />
+            </div>
             <BranchPickerPrimitive.Root
               className={cn(
                 'checkpoint-container flex items-center gap-1 pb-0 pt-1 pl-1.5 text-[0.75rem] leading-none text-(--ui-text-tertiary)',

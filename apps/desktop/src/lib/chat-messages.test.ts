@@ -21,6 +21,7 @@ import {
   upsertToolPart,
   withUniqueToolCallIdsWithinMessage
 } from './chat-messages'
+import { toRuntimeMessage } from './chat-runtime'
 
 const toolCallPart = (toolCallId: string): ChatMessagePart =>
   ({
@@ -33,6 +34,49 @@ const toolCallPart = (toolCallId: string): ChatMessagePart =>
 
 const assistantWith = (parts: ChatMessagePart[]): ChatMessage =>
   ({ id: 'm1', role: 'assistant', parts, timestamp: 0 }) as unknown as ChatMessage
+
+describe('durable turn timing', () => {
+  it('rehydrates the whole task after tool rounds without changing its content', () => {
+    const messages = toChatMessages([
+      { role: 'user', content: 'Build it', timestamp: 100, row_id: 1 },
+      {
+        role: 'assistant',
+        content: '',
+        timestamp: 101,
+        row_id: 2,
+        tool_calls: [{ id: 'call', type: 'function', function: { name: 'terminal', arguments: '{}' } }]
+      },
+      { role: 'tool', content: 'ok', timestamp: 150, tool_call_id: 'call', row_id: 3 },
+      {
+        role: 'assistant',
+        content: 'Built',
+        timestamp: 160,
+        row_id: 4,
+        display_metadata: { turn_timing: { duration_s: 60.5, completed_at: 161 } }
+      }
+    ] as SessionMessage[])
+
+    const final = messages.at(-1)!
+    expect(final).toMatchObject({ durationS: 60.5, completedAt: 161 })
+    expect(chatMessageText(final)).toContain('Built')
+    expect(toRuntimeMessage(final).metadata?.custom).toMatchObject({ durationS: 60.5, timelineCompletedAt: 161 })
+  })
+
+  it('does not invent timing for old or malformed history', () => {
+    for (const turn_timing of [
+      undefined,
+      { duration_s: -1, completed_at: 161 },
+      { duration_s: 1, completed_at: Infinity }
+    ]) {
+      const [message] = toChatMessages([
+        { role: 'assistant', content: 'Old', timestamp: 100, display_metadata: { turn_timing } }
+      ] as SessionMessage[])
+
+      expect(message.durationS).toBeUndefined()
+      expect(message.completedAt).toBeUndefined()
+    }
+  })
+})
 
 describe('withUniqueToolCallIdsWithinMessage', () => {
   it('renames a duplicate toolCallId within one message (#87857)', () => {

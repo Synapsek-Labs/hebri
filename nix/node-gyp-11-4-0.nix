@@ -1,6 +1,7 @@
 {
   buildNpmPackage,
   fetchFromGitHub,
+  importNpmLock,
   nodejs,
   lib,
 }:
@@ -18,12 +19,20 @@ let
     };
 
     postPatch = ''
-      ln -s ${./node-gyp-11-4-0-package-lock.json} package-lock.json
+      cp ${./node-gyp-11-4-0-package.json} package.json
+      cp ${./node-gyp-11-4-0-package-lock.json} package-lock.json
+      cp ${../scripts/tar-build-compat.cjs} lib/hebri-tar-compat.cjs
+      substituteInPlace lib/install.js \
+        --replace-fail "require('tar')" "require('./hebri-tar-compat.cjs')"
     '';
 
-    npmDepsHash = "sha256-P25m02VxIXkPD7rYI2Wki9+levrtNg2xk8pU+nEUXsE=";
-
-    npmDepsFetcherVersion = 2;
+    # Like the main workspace, use the lockfile's per-package integrity hashes.
+    # Keeping a second cache hash made security updates to this tree easy to miss.
+    npmDeps = importNpmLock {
+      package = lib.importJSON ./node-gyp-11-4-0-package.json;
+      packageLock = lib.importJSON ./node-gyp-11-4-0-package-lock.json;
+    };
+    npmConfigHook = importNpmLock.npmConfigHook;
 
     dontNpmBuild = true;
 
