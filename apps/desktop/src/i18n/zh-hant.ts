@@ -3825,6 +3825,7 @@ export const zhHant = defineLocale({
       thoughtBriefly: '思考了片刻',
       thoughtFor: duration => `思考了 ${duration}`,
       turnDuration: duration => `本輪耗時 ${duration}`,
+      turnFinishedAt: time => `結束於 ${time}`,
       today: time => `今天，${time}`,
       yesterday: time => `昨天，${time}`,
       copy: '複製',

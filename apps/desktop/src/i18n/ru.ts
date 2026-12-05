@@ -3854,6 +3854,7 @@ export const ru = defineLocale({
       thoughtBriefly: 'Кратко подумал',
       thoughtFor: duration => `Думал ${duration}`,
       turnDuration: duration => `Этот ход занял ${duration}`,
+      turnFinishedAt: time => `Завершено: ${time}`,
       today: time => `Сегодня, ${time}`,
       yesterday: time => `Вчера, ${time}`,
       copy: 'Копировать',

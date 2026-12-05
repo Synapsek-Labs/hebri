@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { $interfaceMode, setInterfaceMode } from '@/store/interface-mode'
 import { $desktopOnboarding, type DesktopOnboardingState, type OnboardingContext } from '@/store/onboarding'
@@ -54,11 +54,12 @@ describe('onboarding Picker', () => {
     setProviders([])
     setInterfaceMode('simple')
     render(<Picker ctx={ctx} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Use my own provider' }))
     fireEvent.click(screen.getByRole('button', { name: label }))
     expect($interfaceMode.get()).toBe('advanced')
     expect($desktopOnboarding.get().mode).toBe('apikey')
   })
-  it('opens Synapsek account settings and excludes Nous from the provider choices', () => {
+  it('offers two choices and keeps the complete own-provider catalog available', () => {
     setProviders([makeOAuthProvider('anthropic', 'Anthropic Claude'), makeOAuthProvider('nous', 'Nous Portal')])
     render(<Picker ctx={ctx} />)
 
@@ -67,38 +68,49 @@ describe('onboarding Picker', () => {
     expect(screen.queryByText('Fireworks AI')).toBeNull()
     expect(screen.queryByText('Anthropic API Key')).toBeNull()
 
+    fireEvent.click(screen.getByRole('button', { name: 'Use my own provider' }))
     fireEvent.click(screen.getByRole('button', { name: 'Other providers' }))
 
     expect(screen.getByText('Fireworks AI')).toBeTruthy()
     expect(screen.getByText('Anthropic API Key')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Collapse' })).toBeTruthy()
     expect(screen.queryByText('Nous Portal')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Synapsek Labs/ }))
-    expect(window.location.hash).toBe('#/settings?tab=billing')
-    expect($interfaceMode.get()).toBe('simple')
-    expect($desktopOnboarding.get().firstRunSkipped).toBe(true)
-    expect($desktopOnboarding.get().flow.status).toBe('idle')
+    fireEvent.click(screen.getByRole('button', { name: 'Back to connection choices' }))
+    expect(screen.getByRole('button', { name: /Use Synapsek/ })).toBeTruthy()
+    expect($desktopOnboarding.get().firstRunSkipped).toBe(false)
   })
 
-  it('keeps Synapsek reachable without backend OAuth providers', () => {
+  it('keeps Synapsek sign-in in the welcome even without backend OAuth providers', async () => {
     setProviders([])
-    $desktopOnboarding.set({ ...$desktopOnboarding.get(), providers: null })
-    render(<Picker ctx={ctx} />)
+    const previous = window.hermesDesktop
+    const bridge = vi.fn(async () => ({ ok: true as const, value: { state: 'signed_out' as const } }))
+    window.hermesDesktop = { ...previous, synapsekAccount: bridge }
+    const hash = window.location.hash
 
-    fireEvent.click(screen.getByRole('button', { name: /Synapsek Labs/ }))
-    expect(window.location.hash).toBe('#/settings?tab=billing')
+    try {
+      render(<Picker ctx={ctx} />)
+      fireEvent.click(screen.getByRole('button', { name: /Use Synapsek/ }))
+      expect(await screen.findByRole('button', { name: 'Sign in with Synapsek' })).toBeTruthy()
+      expect(window.location.hash).toBe(hash)
+      expect($desktopOnboarding.get().firstRunSkipped).toBe(false)
+      expect($desktopOnboarding.get().configured).toBe(false)
+      expect(bridge).toHaveBeenCalledWith('status')
+      expect(bridge).not.toHaveBeenCalledWith('signIn')
+    } finally {
+      window.hermesDesktop = previous
+    }
   })
 
-  it('offers "choose later" on first run and persists the skip', () => {
+  it('defers setup only in this window and removes the legacy permanent skip', () => {
     setProviders([makeOAuthProvider('nous', 'Nous Portal')])
     render(<Picker ctx={ctx} />)
 
-    const skip = screen.getByRole('button', { name: "I'll choose a provider later" })
+    const skip = screen.getByRole('button', { name: 'Set up later' })
 
     fireEvent.click(skip)
 
     expect($desktopOnboarding.get().firstRunSkipped).toBe(true)
-    expect(window.localStorage.getItem('hermes-onboarding-skipped-v1')).toBe('1')
+    expect(window.localStorage.getItem('hermes-onboarding-skipped-v1')).toBeNull()
   })
 
   it('hides "choose later" in manual (add-provider) mode', () => {
@@ -106,6 +118,6 @@ describe('onboarding Picker', () => {
     $desktopOnboarding.set({ ...$desktopOnboarding.get(), manual: true })
     render(<Picker ctx={ctx} />)
 
-    expect(screen.queryByRole('button', { name: "I'll choose a provider later" })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Set up later' })).toBeNull()
   })
 })

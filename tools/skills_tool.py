@@ -153,6 +153,9 @@ def _is_skill_disabled(name: str, platform: str = None) -> bool:
     """Disabled in config? Platform precedence: explicit arg, ``HERMES_PLATFORM``, session
     ``HERMES_SESSION_PLATFORM``. A globally-disabled skill stays disabled on every platform
     (keep in sync with agent.skill_utils.get_disabled_skill_names)."""
+    from agent.skill_utils import RETIRED_SKILLS
+    if name in RETIRED_SKILLS:
+        return True
     try:
         from hermes_cli.config import load_config
         skills_cfg = load_config().get("skills", {})

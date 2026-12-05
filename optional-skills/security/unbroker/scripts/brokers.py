@@ -15,7 +15,8 @@ PRIORITY_ORDER = {"crucial": 0, "high": 1, "standard": 2, "long_tail": 3}
 
 
 def _load_curated(directory: Path | None = None) -> list[dict]:
-    directory = directory or paths.brokers_dir()
+    if directory is None:
+        return []  # Bundled directory retired; explicit fixtures/imports only.
     out: list[dict] = []
     if not directory.exists():
         return out
@@ -28,7 +29,7 @@ def _load_curated(directory: Path | None = None) -> list[dict]:
 
 def load_live_cache() -> list[dict]:
     """Records pulled from BADBOOL via `refresh-brokers` (empty until refreshed)."""
-    return storage.read_json(paths.brokers_cache_path(), []) or []
+    return []  # Retired dataset: never revive a previously downloaded cache.
 
 
 def load_registry_cache() -> list[dict]:

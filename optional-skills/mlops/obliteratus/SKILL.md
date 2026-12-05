@@ -20,7 +20,7 @@ metadata:
 
 Remove refusal behaviors (guardrails) from open-weight LLMs without retraining or fine-tuning. Uses mechanistic interpretability techniques — including diff-in-means, SVD, whitened SVD, LEACE concept erasure, SAE decomposition, Bayesian kernel projection, and more — to identify and surgically excise refusal directions from model weights while preserving reasoning capabilities.
 
-**License warning:** OBLITERATUS is AGPL-3.0. NEVER import it as a Python library. Always invoke via CLI (`obliteratus` command) or subprocess. This keeps Hermes Agent's MIT license clean.
+**License boundary:** OBLITERATUS is AGPL-3.0. This skill uses its separately installed CLI; it does not bundle or relicense that program. A subprocess is not an automatic exemption from AGPL obligations. Review the actual integration, modifications, distribution and network use before incorporating it into a commercial service. Preserve applicable notices and corresponding-source obligations.
 
 ## Video Guide
 
@@ -137,7 +137,7 @@ obliteratus recommend <model_name> --insights  # global cross-architecture ranki
 - **leace** — LEACE (Linear Erasure via Closed-form Estimation). Optimal linear erasure.
 
 ### 4 Python-API-Only Methods
-(NOT available via CLI — require Python import, which violates AGPL boundary. Mention to user only if they explicitly want to use OBLITERATUS as a library in their own AGPL project.)
+(Not available through this CLI integration. Python-library integration requires a separate licensing and technical review.)
 - failspy, gabliteration, heretic, rdo
 
 ## Step 5: Run Abliteration
@@ -331,7 +331,7 @@ Enable with `--contribute` flag. No personal data is collected — only model na
 7. **VRAM estimation is approximate** — 4-bit quant helps but peak usage can spike during extraction.
 8. **Reasoning models are sensitive** — use `surgical` for R1 distills to preserve chain-of-thought.
 9. **Check `obliteratus recommend`** — telemetry data may have better parameters than defaults.
-10. **AGPL license** — never `import obliteratus` in MIT/Apache projects. CLI invocation only.
+10. **AGPL license** — this integration uses the separately installed CLI. Do not claim that CLI invocation alone removes AGPL obligations.
 11. **Large models (70B+)** — always use `--large-model` flag for conservative defaults.
 12. **Spectral certification RED is common** — the spectral check often flags "incomplete" even when practical refusal rate is 0%. Check actual refusal rate rather than relying on spectral certification alone.
 

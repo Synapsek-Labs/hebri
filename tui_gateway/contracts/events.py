@@ -178,6 +178,8 @@ class PersistedTurn(Payload):
     complete: bool
     user_row_id: int | None = None
     final_assistant_row_id: int | None = None
+    duration_s: float | None = None
+    completed_at: float | None = None
 
 
 class MessageCompletePayload(Payload):
