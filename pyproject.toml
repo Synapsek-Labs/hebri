@@ -447,7 +447,7 @@ hermes-acp = "acp_adapter.entry:main"
 # Constraints do not install optional packages; they protect each selected extra.
 constraint-dependencies = [
   "anyio>=4.14.2,<5",
-  "filelock>=4.2.1,<5",
+  "filelock>=4.3.0,<5",
   "fsspec>=2026.6.0,<2027",
   "h2>=4.4.1,<5",
   "hpack>=4.2.0,<5",
