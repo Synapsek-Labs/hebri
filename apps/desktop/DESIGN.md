@@ -569,3 +569,23 @@ The detailed state contract lives in the scoped
 - [ ] `cursor-pointer`, focus ring, and `Esc`-to-close behave?
 - [ ] Touched a primitive, token, or variant? Its named-contract entry in this
       file is updated in the same change.
+
+## Provider welcome
+
+Chat requests always show their local date/time. Final replies show elapsed turn
+time and when they ended, outside hover-only controls. This is elapsed wall time
+(including tool execution and approval waits), not CPU time. Detailed per-tool
+timestamps still use `display.timestamps`. Saved timings are display metadata;
+older history without timings stays unknown instead of estimating from message gaps.
+
+After installation, an unconfigured runtime opens two choices: Use Synapsek
+or Use my own provider. Synapsek uses the existing native account bridge inline,
+then an explicit Start chatting action selects the managed provider for the
+captured Bit only after server authorization. Sign-in alone never changes a
+model. Own-provider setup retains API keys, OAuth and local model options.
+Set up later defers the prompt for this window only; each new launch verifies
+runtime readiness again. Existing working providers are not replaced.
+The process-local Synapsek bridge token does not count as a user's provider
+choice: it must not auto-select Synapsek on an unsigned-in installation.
+The modal traps keyboard focus and scrolls within a narrow window; generic
+missing-provider CLI errors are replaced by the connection choices.

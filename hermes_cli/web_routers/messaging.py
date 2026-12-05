@@ -30,6 +30,7 @@ from hermes_constants import get_process_hermes_home
 from hermes_cli.web_deps import LateState, late
 from hermes_cli.web_server_gateway import _restart_gateway_after
 from hermes_cli.web_server_messaging import (
+    _telegram_onboarding_base_url,
     _TelegramOnboardingPairing, _WhatsAppOnboardingSession, _messaging_platform_catalog, _telegram_onboarding_error_message, _telegram_onboarding_lock, _telegram_onboarding_pairings, _whatsapp_onboarding_payload, _whatsapp_onboarding_sessions,
 )
 from hermes_cli.web_routers._common import (
@@ -269,6 +270,8 @@ def _messaging_platform_payload(
         # Multiplex secondary served on the default's shared listener: the vendor callback URL.
         "ingress_url": runtime_platform.get("ingress_url") if gateway_running else None,
     }
+    if platform_id == "telegram":
+        payload["telegram_setup"] = {"qr_available": bool(_telegram_onboarding_base_url())}
     if platform_id == "whatsapp":
         whatsapp_mode = env_value("WHATSAPP_MODE").strip()
         payload["whatsapp_setup"] = {
@@ -660,11 +663,17 @@ def _normalize_telegram_user_id(value: Any) -> str | None:
     return normalized if _TELEGRAM_USER_ID_RE.fullmatch(normalized) else None
 
 
-def _telegram_record_or_404(pairing_id: str):
+def _telegram_profile_home(profile: Optional[str]) -> str:
+    with _config_profile_scope(profile):
+        from hermes_constants import get_hermes_home
+        return str(get_hermes_home().resolve())
+
+
+def _telegram_record_or_404(pairing_id: str, profile: Optional[str] = None):
     """Call with ``_telegram_onboarding_lock`` held."""
     _prune_telegram_onboarding_pairings()
     record = _telegram_onboarding_pairings.get(pairing_id)
-    if not record:
+    if not record or record.profile_home != _telegram_profile_home(profile):
         raise HTTPException(status_code=404, detail=_TELEGRAM_SESSION_NOT_FOUND)
     return record
 
@@ -681,7 +690,9 @@ async def _telegram_onboarding_request(method: str, path: str, *, body=None, bea
 
 
 @router.post("/api/messaging/telegram/onboarding/start")
-async def start_telegram_onboarding(body: TelegramOnboardingStart):
+async def start_telegram_onboarding(body: TelegramOnboardingStart, profile: Optional[str] = None):
+    profile_home = _telegram_profile_home(profile)
+    service_url = _telegram_onboarding_base_url()
     bot_name = (body.bot_name or "Hebri").strip() or "Hebri"
     payload = await _telegram_onboarding_request("POST", "/v1/telegram/pairings", body={"bot_name": bot_name})
 
@@ -692,23 +703,32 @@ async def start_telegram_onboarding(body: TelegramOnboardingStart):
     if not pairing_id or not poll_token or not expires_at or not deep_link:
         raise HTTPException(status_code=502, detail=_TELEGRAM_INCOMPLETE_RESPONSE)
 
+    # A pairing service must not turn the QR/opener into an arbitrary website
+    # handoff. Telegram's managed-bot link is the only supported QR destination.
+    from hermes_cli.telegram_managed_bot import is_valid_telegram_creation_link
+    if not is_valid_telegram_creation_link(deep_link):
+        raise HTTPException(status_code=502, detail=_TELEGRAM_INCOMPLETE_RESPONSE)
+
     with _telegram_onboarding_lock:
         _prune_telegram_onboarding_pairings()
         _telegram_onboarding_pairings[pairing_id] = _TelegramOnboardingPairing(
-            poll_token=poll_token, expires_at=expires_at, expires_at_ts=_parse_expiry_ts(expires_at))
+            poll_token=poll_token, expires_at=expires_at, expires_at_ts=_parse_expiry_ts(expires_at),
+            profile_home=profile_home, service_url=service_url)
 
     return {
         "pairing_id": pairing_id, "suggested_username": field("suggested_username"), "deep_link": deep_link,
-        "qr_payload": str(payload.get("qr_payload") or deep_link).strip(), "expires_at": expires_at,
+        "qr_payload": deep_link, "expires_at": expires_at,
     }
 
 
 @router.get("/api/messaging/telegram/onboarding/{pairing_id}")
-async def get_telegram_onboarding_status(pairing_id: str):
+async def get_telegram_onboarding_status(pairing_id: str, profile: Optional[str] = None):
     with _telegram_onboarding_lock:
-        record = _telegram_record_or_404(pairing_id)
+        record = _telegram_record_or_404(pairing_id, profile)
         if record.bot_token:
             return _telegram_ready_payload(record)
+        if record.service_url != _telegram_onboarding_base_url():
+            raise HTTPException(status_code=409, detail="Telegram setup service changed. Cancel this pairing and start again.")
         poll_token = record.poll_token
 
     payload = await _telegram_onboarding_request(
@@ -744,6 +764,7 @@ async def get_telegram_onboarding_status(pairing_id: str):
 
 @router.post("/api/messaging/telegram/onboarding/{pairing_id}/apply")
 async def apply_telegram_onboarding(pairing_id: str, body: TelegramOnboardingApply, profile: Optional[str] = None):
+    effective_profile = body.profile or profile
     normalized_ids = [_normalize_telegram_user_id(raw_id) for raw_id in body.allowed_user_ids]
     if not all(normalized_ids):
         raise HTTPException(status_code=400, detail="Allowed Telegram user IDs must be numeric.")
@@ -752,13 +773,11 @@ async def apply_telegram_onboarding(pairing_id: str, body: TelegramOnboardingApp
         raise HTTPException(status_code=400, detail="Add at least one allowed Telegram user ID.")
 
     with _telegram_onboarding_lock:
-        record = _telegram_record_or_404(pairing_id)
+        record = _telegram_record_or_404(pairing_id, effective_profile)
         bot_token = record.bot_token
         bot_username = record.bot_username
         if not bot_token:
             raise HTTPException(status_code=409, detail="Telegram setup is not ready yet.")
-
-    effective_profile = body.profile or profile
 
     def _apply():
         with _profile_scope(effective_profile):
@@ -783,8 +802,10 @@ async def apply_telegram_onboarding(pairing_id: str, body: TelegramOnboardingApp
 
 
 @router.delete("/api/messaging/telegram/onboarding/{pairing_id}")
-async def cancel_telegram_onboarding(pairing_id: str):
+async def cancel_telegram_onboarding(pairing_id: str, profile: Optional[str] = None):
     with _telegram_onboarding_lock:
+        if pairing_id in _telegram_onboarding_pairings:
+            _telegram_record_or_404(pairing_id, profile)
         _telegram_onboarding_pairings.pop(pairing_id, None)
     return {"ok": True}
 

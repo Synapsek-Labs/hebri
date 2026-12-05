@@ -869,8 +869,12 @@ def _memory_turn_start_and_prefetch(
         )
     ext_prefetch_cache = ""
     with suppress(Exception):
+        if agent._user_turn_count == 1:
+            ext_prefetch_cache = agent._memory_manager.session_start_context(session_id=agent.session_id) or ""
+    with suppress(Exception):
         if not is_trivial_prompt(_query):
-            ext_prefetch_cache = agent._memory_manager.prefetch_all(_query, session_id=agent.session_id) or ""
+            recalled = agent._memory_manager.prefetch_all(_query, session_id=agent.session_id) or ""
+            ext_prefetch_cache = "\n\n".join(p for p in (ext_prefetch_cache, recalled) if p)
     # Deterministic recall indicator via _emit_status so the model can't silently
     # drop injected memory.
     if ext_prefetch_cache:

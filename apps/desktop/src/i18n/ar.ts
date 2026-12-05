@@ -1526,11 +1526,15 @@ export const ar = defineLocale({
     restarting: 'جارٍ إعادة التشغيل…',
     restartFailedManual: 'فشلت إعادة تشغيل البوابة — أعد تشغيلها يدويًا وتحقق من سجلات البوابة.',
     telegramQr: {
+      manualSetupHelp:
+        'إعداد QR غير متاح هنا. أنشئ بوتًا عبر @BotFather ثم أدخل رمزه ومعرّفات مستخدمي Telegram المسموح لهم أدناه.',
       title: 'اختر طريقة ربط بوت Telegram',
-      subtitle: 'كلا الخيارين يربط بوتًا تتحكم به ويحفظ بياناته في هذا التثبيت من Hebri فقط.',
+      subtitle:
+        'يستخدم إعداد QR خدمة إدارة البوتات الخارجية المحددة. تتعامل هذه الخدمة مع بيانات اعتماد البوت. تحقق من مشغّلها قبل المتابعة.',
       quickSetup: 'إعداد سريع',
       recommended: 'موصى به',
-      quickHelp: 'امسح رمز QR وأكّد في Telegram. سينشئ Hebri البوت ويكتشف معرّف مستخدم Telegram الخاص بك تلقائيًا.',
+      quickHelp:
+        'يستخدم إعداد QR خدمة إدارة البوتات الخارجية المحددة. تتعامل هذه الخدمة مع بيانات اعتماد البوت. تحقق من مشغّلها قبل المتابعة.',
       createWithQr: 'إنشاء عبر QR',
       starting: 'جارٍ البدء…',
       replaceWarning: 'بيانات Telegram مُعدّة بالفعل. سيحل إعداد QR الجديد أو رمز البوت محل البوت الحالي عند الحفظ.',
@@ -3121,6 +3125,7 @@ export const ar = defineLocale({
       thoughtBriefly: 'فكّر قليلاً',
       thoughtFor: duration => `فكّر لمدة ${duration}`,
       turnDuration: duration => `استغرقت هذه الجولة ${duration}`,
+      turnFinishedAt: time => `انتهت: ${time}`,
       today: time => `اليوم ${time}`,
       yesterday: time => `أمس ${time}`,
       copy: 'نسخ',

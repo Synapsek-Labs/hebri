@@ -1,5 +1,28 @@
+import { getRuntimeI18nLocale } from '@/i18n/runtime'
 import { localizedDateFormatter } from '@/lib/time'
 import { fmtClock, fmtDayTime } from '@/lib/time'
+
+/** Readable elapsed wall time; whole seconds, with hours for long tasks. */
+export function formatTaskDuration(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds))
+
+  const parts: [number, string][] = [
+    [Math.floor(total / 3600), 'hour'],
+    [Math.floor((total % 3600) / 60), 'minute'],
+    [total % 60, 'second']
+  ]
+
+  return parts
+    .filter(([value, unit]) => value > 0 || (total === 0 && unit === 'second'))
+    .map(([value, unit]) =>
+      new Intl.NumberFormat(getRuntimeI18nLocale(), {
+        style: 'unit',
+        unit,
+        unitDisplay: 'narrow'
+      }).format(value)
+    )
+    .join(' ')
+}
 
 const fmtTimelineClock = localizedDateFormatter({
   fractionalSecondDigits: 3,

@@ -1890,12 +1890,15 @@ export const ja = defineLocale({
     restarting: '再起動中…',
     restartFailedManual: 'ゲートウェイの再起動に失敗しました。手動で再起動し、ゲートウェイのログを確認してください。',
     telegramQr: {
+      manualSetupHelp:
+        'この環境ではQR設定を利用できません。@BotFatherでボットを作成し、トークンと許可するTelegramユーザーIDを以下に入力してください。',
       title: 'Telegram ボットの接続方法を選択',
-      subtitle: 'どちらの方法でも、あなたが管理するボットを接続し、資格情報はこの Hebri にのみ保存されます。',
+      subtitle:
+        'QR設定には設定済みの外部ボット管理サービスを使用します。このサービスはボットの認証情報を扱います。続行前に運営者を確認してください。',
       quickSetup: 'クイックセットアップ',
       recommended: '推奨',
       quickHelp:
-        'QR コードをスキャンして Telegram で確認します。Hebri がボットを作成し、あなたの Telegram ユーザー ID を自動検出します。',
+        'QR設定には設定済みの外部ボット管理サービスを使用します。このサービスはボットの認証情報を扱います。続行前に運営者を確認してください。',
       createWithQr: 'QR で作成',
       starting: '開始中…',
       replaceWarning:
@@ -3632,6 +3635,7 @@ export const ja = defineLocale({
       thoughtBriefly: '少し思考',
       thoughtFor: duration => `${duration} 思考`,
       turnDuration: duration => `このターンの所要時間: ${duration}`,
+      turnFinishedAt: time => `終了: ${time}`,
       today: time => `今日 ${time}`,
       yesterday: time => `昨日 ${time}`,
       copy: 'コピー',

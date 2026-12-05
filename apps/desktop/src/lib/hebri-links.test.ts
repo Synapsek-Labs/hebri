@@ -22,6 +22,9 @@ describe('hebriOwnedHelpUrl', () => {
     expect(hebriOwnedHelpUrl('https://hermes-agent.nousresearch.com/docs/user-guide/messaging/teams')).toBe(
       HEBRI_MESSAGING_GUIDE_URL
     )
+    expect(hebriOwnedHelpUrl('https://synapseklabs.org/docs/user-guide/messaging/teams')).toBe(
+      HEBRI_MESSAGING_GUIDE_URL
+    )
     expect(hebriOwnedHelpUrl('https://portal.nousresearch.com/help')).toBe(HEBRI_SITE_URL)
     expect(hebriOwnedHelpUrl('https://github.com/NousResearch/hermes-agent')).toBe(HEBRI_REPOSITORY_URL)
     expect(hebriOwnedHelpUrl('https://github.com/NousResearch/hermes-agent/issues/123')).toBe(HEBRI_SUPPORT_URL)

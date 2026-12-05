@@ -2919,12 +2919,15 @@ export const en: Translations = {
     restartAgain: 'Restart again',
     openLogs: 'Open logs',
     telegramQr: {
+      manualSetupHelp:
+        'QR setup is not available on this installation. Create a bot with @BotFather, then enter its token and your allowed Telegram user IDs below.',
       title: 'Choose how to connect your Telegram bot',
-      subtitle: 'Both options connect a bot you control and save its credentials only to this Hebri installation.',
+      subtitle:
+        'QR setup uses the configured external bot-management service. That service handles the bot credential. Review its operator before continuing.',
       quickSetup: 'Quick setup',
       recommended: 'Recommended',
       quickHelp:
-        'Scan a QR code and confirm in Telegram. Hebri creates the bot and detects your Telegram user ID automatically.',
+        'QR setup uses the configured external bot-management service. That service handles the bot credential. Review its operator before continuing.',
       createWithQr: 'Create with QR',
       starting: 'Starting…',
       replaceWarning:
@@ -4856,7 +4859,8 @@ export const en: Translations = {
       thought: 'Thought',
       thoughtBriefly: 'Thought briefly',
       thoughtFor: duration => `Thought for ${duration}`,
-      turnDuration: duration => `This turn took ${duration}`,
+      turnDuration: duration => `Worked for ${duration}`,
+      turnFinishedAt: time => `Ended ${time}`,
       today: time => `Today, ${time}`,
       yesterday: time => `Yesterday, ${time}`,
       copy: 'Copy',

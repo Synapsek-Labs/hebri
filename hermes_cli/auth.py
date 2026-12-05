@@ -1449,8 +1449,10 @@ def _config_model_provider() -> Tuple[Any, Optional[str]]:
 # API-key providers never auto-selected from env: GitHub tokens are commonly present for repo/tool
 # access and must not hijack inference; LM Studio is a local server whose availability isn't
 # implied by LM_API_KEY (may be offline; no-auth setup uses a placeholder). Both need an explicit
-# choice.
-_NO_AUTO_DETECT_PROVIDERS = frozenset({"copilot", "lmstudio"})
+# choice. Synapsek's loopback capability is created at desktop startup even
+# while signed out. It is transport access, not a user's provider credential;
+# only an explicit Synapsek selection may activate it.
+_NO_AUTO_DETECT_PROVIDERS = frozenset({"copilot", "lmstudio", "synapsek"})
 
 
 def _env_key_auto_detected(

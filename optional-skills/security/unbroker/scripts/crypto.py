@@ -34,8 +34,8 @@ def encryption_setting() -> str:
         return "none"
     try:
         return (json.loads(cfg.read_text(encoding="utf-8")) or {}).get("encryption", "none")
-    except (ValueError, OSError):
-        return "none"
+    except (ValueError, OSError) as exc:
+        raise RuntimeError("Cannot read encryption configuration; refusing plaintext fallback") from exc
 
 
 def identity_path() -> Path:

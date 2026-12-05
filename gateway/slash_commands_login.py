@@ -75,6 +75,21 @@ class GatewayLoginCommandsMixin:
         if policy.enabled and not policy.is_admin(getattr(src, "user_id", None)):
             return anon_auth.LOGIN_NOT_ALLOWED
 
+        # /login must not read or promote an unrelated upstream identity just
+        # because inherited credentials exist on disk. Preserve explicitly
+        # selected Nous accounts; Synapsek/device consent stays in Hebri.
+        from hermes_cli.config_effective import load_user_config_effective
+        try:
+            model = load_user_config_effective(fail_closed=True).get("model", {})
+        except Exception:
+            return "Open Hebri Settings to check your model connection. Never send credentials in this chat."
+        if not isinstance(model, dict) or model.get("provider") != "nous":
+            return (
+                "To connect Synapsek, open Hebri Settings → Billing → Synapsek account. "
+                "For another model provider, use Hebri's model settings. "
+                "Never send passwords, API keys or sign-in codes in this chat."
+            )
+
         key = (str(getattr(src.platform, "value", src.platform)), str(src.chat_id),
                str(getattr(src, "user_id", "") or ""))
         lock, attempts = self._login_registry()

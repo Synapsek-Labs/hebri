@@ -296,20 +296,24 @@ def _home_relative(p: Path) -> Path:
 # system prompt points at it unconditionally.
 ESSENTIAL_SKILLS: frozenset = frozenset({"hermes-agent"})
 
+# Security/licensing retirement applies to previously installed copies as well.
+# No user files or consent/request records are deleted.
+RETIRED_SKILLS: frozenset = frozenset({"unbroker"})
+
 
 def get_disabled_skill_names(platform: str | None = None) -> Set[str]:
     """Disabled skill names from config.yaml: global list ∪ platform list
     (*platform* defaults to ``HERMES_PLATFORM`` / ``HERMES_SESSION_PLATFORM``)."""
     skills_cfg = _skills_cfg()
     if skills_cfg is None:
-        return set()
+        return set(RETIRED_SKILLS)
     from gateway.session_context import get_session_env
     resolved_platform = platform or os.getenv("HERMES_PLATFORM") or get_session_env("HERMES_SESSION_PLATFORM")
     disabled = _normalize_string_set(skills_cfg.get("disabled"))
     platform_disabled = (skills_cfg.get("platform_disabled") or {}).get(resolved_platform) if resolved_platform else None
     if platform_disabled is not None:
         disabled |= _normalize_string_set(platform_disabled)
-    return disabled - ESSENTIAL_SKILLS
+    return (disabled - ESSENTIAL_SKILLS) | RETIRED_SKILLS
 
 
 def parse_config_string_list(value) -> List[str]:
