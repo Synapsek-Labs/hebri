@@ -75,12 +75,14 @@ export const itMessaging = {
       'Prova di nuovo a riavviare; se il problema persiste, apri i registri e invia i dati diagnostici.',
     restartAgain: 'Riavvia di nuovo',
     telegramQr: {
+      manualSetupHelp:
+        'La configurazione QR non è disponibile in questa installazione. Crea un bot con @BotFather, poi inserisci qui sotto il token e gli ID Telegram autorizzati.',
       title: 'Scegli come collegare il tuo bot Telegram',
       subtitle:
-        'Entrambe le opzioni collegano un bot sotto il tuo controllo e salvano le credenziali solo in questa installazione di Hebri.',
+        'La configurazione QR utilizza il servizio esterno configurato, che gestisce le credenziali del bot. Verifica chi lo gestisce prima di continuare.',
       quickSetup: 'Configurazione rapida',
       quickHelp:
-        'Scansiona un codice QR e conferma in Telegram. Hebri crea il bot e rileva automaticamente il tuo ID utente Telegram.',
+        'La configurazione QR utilizza il servizio esterno configurato, che gestisce le credenziali del bot. Verifica chi lo gestisce prima di continuare.',
       createWithQr: 'Crea con QR',
       starting: 'Avvio…',
       replaceWarning:

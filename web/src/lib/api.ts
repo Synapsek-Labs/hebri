@@ -1666,6 +1666,7 @@ export interface MessagingPlatformEnvVar {
 }
 
 export interface MessagingPlatform {
+  telegram_setup?: { qr_available: boolean };
   id: string;
   name: string;
   description: string;

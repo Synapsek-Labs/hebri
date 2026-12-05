@@ -61,10 +61,10 @@ export interface TelegramQrSetupProps {
 }
 
 /**
- * Telegram "Quick setup": the Nous pairing service mints a bot on the user's
+ * Telegram "Quick setup": the configured pairing service mints a bot on the user's
  * behalf; we show its QR/deep link, poll until Telegram confirms, let the user
  * review the allowlist, and apply. Mirrors the dashboard's Channels flow so
- * the Desktop no longer sends users to @BotFather by hand.
+ * only explicitly configured managed-service installations offer this flow.
  */
 export function TelegramQrSetup({ onApplied, platform, scopeProfile }: TelegramQrSetupProps) {
   const { t: languageText } = useDesktopLanguage()
@@ -252,7 +252,6 @@ export function TelegramQrSetup({ onApplied, platform, scopeProfile }: TelegramQ
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[length:var(--conversation-text-font-size)] font-medium">{q.quickSetup}</span>
-            <Badge variant="success">{q.recommended}</Badge>
           </div>
           <p className="mt-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)">
             {q.quickHelp}

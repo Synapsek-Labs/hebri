@@ -116,6 +116,59 @@ async function renderMessaging() {
 }
 
 describe('MessagingView profile scope', () => {
+  it.each([false, true])('saving credentials preserves the enabled switch (%s)', async enabled => {
+    getMessagingPlatforms.mockResolvedValue({
+      platforms: [
+        platform({
+          id: 'telegram',
+          name: 'Telegram',
+          enabled,
+          env_vars: [
+            {
+              key: 'TELEGRAM_BOT_TOKEN',
+              required: true,
+              advanced: false,
+              is_password: true,
+              is_set: false,
+              description: '',
+              prompt: 'Bot token',
+              redacted_value: null,
+              url: null
+            }
+          ]
+        })
+      ]
+    })
+    await renderMessaging()
+    fireEvent.change(await screen.findByLabelText('Bot token'), {
+      target: { value: '123456789:synthetic-token-only-for-ui-testing' }
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() =>
+      expect(updateMessagingPlatform).toHaveBeenCalledWith(
+        'telegram',
+        {
+          env: { TELEGRAM_BOT_TOKEN: '123456789:synthetic-token-only-for-ui-testing' },
+          enabled
+        },
+        'default'
+      )
+    )
+  })
+
+  it.each([undefined, { qr_available: false }])(
+    'offers manual setup without starting an unavailable QR service (%s)',
+    async telegram_setup => {
+      getMessagingPlatforms.mockResolvedValue({
+        platforms: [platform({ id: 'telegram', name: 'Telegram', telegram_setup })]
+      })
+      await renderMessaging()
+      expect(await screen.findByText(/QR setup is not available/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Create with QR/ })).toBeNull()
+      expect(startTelegramOnboarding).not.toHaveBeenCalled()
+    }
+  )
+
   it('names the active profile explicitly instead of sending an unscoped request', async () => {
     const { $settingsScopeOverride } = await import('@/store/settings-scope')
 
@@ -170,7 +223,7 @@ describe('MessagingView setup-guide link', () => {
 
     await waitFor(() =>
       expect(openExternalLink).toHaveBeenCalledWith(
-        'https://github.com/satoshilove/hebri#cli-vs-messaging-quick-reference'
+        'https://github.com/Synapsek-Labs/hebri/blob/main/docs/messaging.md'
       )
     )
   })
@@ -327,7 +380,9 @@ describe('MessagingView Telegram quick setup', () => {
     const { $settingsScopeOverride } = await import('@/store/settings-scope')
     $settingsScopeOverride.set('worker')
     getMessagingPlatforms.mockResolvedValue({
-      platforms: [platform({ id: 'telegram', name: 'Telegram', state: 'not_configured' })]
+      platforms: [
+        platform({ id: 'telegram', name: 'Telegram', state: 'not_configured', telegram_setup: { qr_available: true } })
+      ]
     })
     startTelegramOnboarding.mockResolvedValue({
       deep_link: 'https://t.me/BotFather?start=abc',
