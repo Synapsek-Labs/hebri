@@ -658,9 +658,14 @@ export function useMessageStream({
 
         // Wall-clock seconds this turn actually ran (message.start stamped
         // turnStartedAt). Read BEFORE the state return below nulls it.
-        const durationS = state.turnStartedAt
-          ? Math.max(1, Math.round((Date.now() - state.turnStartedAt) / 1000))
-          : undefined
+        const durationS =
+          typeof persistedTurn?.duration_s === 'number' &&
+          Number.isFinite(persistedTurn.duration_s) &&
+          persistedTurn.duration_s >= 0
+            ? persistedTurn.duration_s
+            : state.turnStartedAt
+              ? Math.max(1, Math.round((Date.now() - state.turnStartedAt) / 1000))
+              : undefined
 
         const replaceTextPart = (parts: ChatMessagePart[], interim: boolean) => {
           const visibleFinalText = stripGeneratedImageEchoes(finalText, generatedImageEchoSources(parts)).trim()
@@ -699,7 +704,12 @@ export function useMessageStream({
         const completeMessage = (message: ChatMessage): ChatMessage => {
           const settled = {
             ...message,
-            completedAt: occurredAt,
+            completedAt:
+              typeof persistedTurn?.completed_at === 'number' &&
+              Number.isFinite(persistedTurn.completed_at) &&
+              persistedTurn.completed_at > 0
+                ? persistedTurn.completed_at
+                : occurredAt,
             parts: completeOpenTimelineParts(message.parts, occurredAt),
             pending: false,
             interim: false,

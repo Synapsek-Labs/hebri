@@ -2138,11 +2138,13 @@ export const zhHant = defineLocale({
     restarting: '正在重新啟動…',
     restartFailedManual: '閘道重新啟動失敗 — 請手動重新啟動並檢查閘道日誌。',
     telegramQr: {
+      manualSetupHelp:
+        '此安裝無法使用 QR 碼設定。請透過 @BotFather 建立機器人，然後在下方輸入權杖和允許的 Telegram 使用者 ID。',
       title: '選擇連接 Telegram 機器人的方式',
-      subtitle: '兩種方式都會連接由你控制的機器人，憑證僅儲存在此 Hebri 安裝中。',
+      subtitle: 'QR 碼設定使用已設定的外部機器人管理服務。該服務會處理機器人憑證。請先確認服務營運方再繼續。',
       quickSetup: '快速設定',
       recommended: '推薦',
-      quickHelp: '掃描 QR 碼並在 Telegram 中確認。Hebri 會自動建立機器人並偵測你的 Telegram 使用者 ID。',
+      quickHelp: 'QR 碼設定使用已設定的外部機器人管理服務。該服務會處理機器人憑證。請先確認服務營運方再繼續。',
       createWithQr: '以 QR 碼建立',
       starting: '正在啟動…',
       replaceWarning: 'Telegram 憑證已設定。儲存後，新的 QR 設定或機器人權杖將取代目前的機器人。',
@@ -3823,6 +3825,7 @@ export const zhHant = defineLocale({
       thoughtBriefly: '思考了片刻',
       thoughtFor: duration => `思考了 ${duration}`,
       turnDuration: duration => `本輪耗時 ${duration}`,
+      turnFinishedAt: time => `結束於 ${time}`,
       today: time => `今天，${time}`,
       yesterday: time => `昨天，${time}`,
       copy: '複製',

@@ -1,7 +1,9 @@
 import type { ModelOptionProvider } from '@hermes/shared'
 import { useStore } from '@nanostores/react'
+import { Dialog as DialogPrimitive } from 'radix-ui'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { SynapsekAccountSettings } from '@/app/settings/billing/synapsek-account'
 import { SynapsekProviderRow } from '@/components/synapsek-provider-row'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -28,6 +30,7 @@ import {
   clearPendingProviderOAuth,
   closeManualOnboarding,
   confirmOnboardingModel,
+  confirmSynapsekOnboarding,
   DEFAULT_MANUAL_ONBOARDING_REASON,
   DEFAULT_ONBOARDING_REASON,
   dismissFirstRunOnboarding,
@@ -47,6 +50,7 @@ import { FreeTierSetupNotice } from './free-tier-setup-notice'
 import { DecodedLabel } from './glyph'
 import { FireworksProviderRow, OpenRouterProviderRow, ProviderRow, sortProviders } from './providers'
 import { setupCopy } from './setup-copy'
+import { welcomeCopy } from './welcome-copy'
 
 export {
   FeaturedProviderRow,
@@ -366,9 +370,7 @@ export function DesktopOnboardingOverlay({
     return null
   }
 
-  // The user chose "I'll choose a provider later" on first run. Stay out of the
-  // way on every subsequent launch — they re-enter via Settings → Providers
-  // (manual mode), which sets manual=true and bypasses this gate.
+  // Defer only in this window; reopening rechecks the actual provider state.
   if (onboarding.firstRunSkipped && !onboarding.manual && !onboarding.freeTierReady) {
     return null
   }
@@ -405,61 +407,64 @@ export function DesktopOnboardingOverlay({
   const bare = ready && (freeTierIntro || (!showPicker && flow.status === 'confirming_model'))
 
   return (
-    <div
-      className={cn(
-        'fixed inset-0 z-(--z-onboarding) flex items-center justify-center bg-(--ui-chat-surface-background) p-6 transition-opacity duration-[520ms] ease-out',
-        // On the bare confirm screen, hold the surface (text-out + hold) so the
-        // per-element exit plays before it dissolves.
-        bare && leaving ? '[transition-delay:660ms]' : '',
-        leaving ? 'pointer-events-none opacity-0' : 'opacity-100'
-      )}
-      // Masks the whole app until onboarding finishes — must stay filled under
-      // window glass or the shell shows through. Contract:
-      // `[data-glass-opaque]` in styles.css.
-      data-glass-opaque=""
-    >
-      <div
-        className={cn(
-          'relative w-full max-w-[45rem] transition-all duration-500 ease-out',
-          bare
-            ? ''
-            : 'overflow-hidden rounded-xl border border-(--stroke-nous) bg-(--ui-chat-bubble-background) shadow-nous',
-          // Bare confirm screen orchestrates its own per-element exit; the
-          // carded states use the simple lift/blur dissolve.
-          leaving && !bare
-            ? '-translate-y-1 scale-[0.985] opacity-0 blur-[2px]'
-            : 'translate-y-0 scale-100 opacity-100 blur-0'
-        )}
-      >
-        {showPicker || !ready ? <Header /> : null}
-        {onboarding.manual ? (
-          <Button
-            aria-label={t.common.close}
-            className="absolute right-3 top-3 z-10 text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
-            onClick={() => closeManualOnboarding()}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <Codicon name="close" size="1rem" />
-          </Button>
-        ) : null}
-        <div className="grid gap-3 p-5">
-          {reason ? <ReasonNotice reason={reason} /> : null}
-          {ready && showPicker && !freeTierIntro && !onboarding.manual ? <FreeTierSetupNotice ctx={ctx} /> : null}
-          {ready ? (
-            freeTierIntro ? (
-              <FreeTierReadyPanel leaving={leaving} onDismiss={dismissFreeTierIntro} />
-            ) : showPicker ? (
-              <Picker ctx={ctx} />
-            ) : (
-              <FlowPanel ctx={ctx} flow={flow} leaving={leaving} onBegin={finalizeOnboarding} />
-            )
-          ) : (
-            <Preparing boot={boot} />
+    <DialogPrimitive.Root open>
+      <DialogPrimitive.Content aria-describedby={undefined} asChild onEscapeKeyDown={event => event.preventDefault()}>
+        <div
+          className={cn(
+            'fixed inset-0 z-(--z-onboarding) flex items-center justify-center bg-(--ui-chat-surface-background) p-6 transition-opacity duration-[520ms] ease-out',
+            // On the bare confirm screen, hold the surface (text-out + hold) so the
+            // per-element exit plays before it dissolves.
+            bare && leaving ? '[transition-delay:660ms]' : '',
+            leaving ? 'pointer-events-none opacity-0' : 'opacity-100'
           )}
+          // Masks the whole app until onboarding finishes — must stay filled under
+          // window glass or the shell shows through. Contract:
+          // `[data-glass-opaque]` in styles.css.
+          data-glass-opaque=""
+        >
+          <DialogPrimitive.Title className="sr-only">{t.onboarding.headerTitle}</DialogPrimitive.Title>
+          <div
+            className={cn(
+              'relative max-h-[calc(100dvh-3rem)] w-full max-w-[45rem] overflow-y-auto transition-all duration-500 ease-out',
+              bare ? '' : 'rounded-xl border border-(--stroke-nous) bg-(--ui-chat-bubble-background) shadow-nous',
+              // Bare confirm screen orchestrates its own per-element exit; the
+              // carded states use the simple lift/blur dissolve.
+              leaving && !bare
+                ? '-translate-y-1 scale-[0.985] opacity-0 blur-[2px]'
+                : 'translate-y-0 scale-100 opacity-100 blur-0'
+            )}
+          >
+            {showPicker || !ready ? <Header /> : null}
+            {onboarding.manual ? (
+              <Button
+                aria-label={t.common.close}
+                className="absolute right-3 top-3 z-10 text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
+                onClick={() => closeManualOnboarding()}
+                size="icon-sm"
+                variant="ghost"
+              >
+                <Codicon name="close" size="1rem" />
+              </Button>
+            ) : null}
+            <div className="grid gap-3 p-5">
+              {reason ? <ReasonNotice reason={reason} /> : null}
+              {ready && showPicker && !freeTierIntro && !onboarding.manual ? <FreeTierSetupNotice ctx={ctx} /> : null}
+              {ready ? (
+                freeTierIntro ? (
+                  <FreeTierReadyPanel leaving={leaving} onDismiss={dismissFreeTierIntro} />
+                ) : showPicker ? (
+                  <Picker ctx={ctx} key={`${scope.connectionId}:${scope.profile}`} />
+                ) : (
+                  <FlowPanel ctx={ctx} flow={flow} leaving={leaving} onBegin={finalizeOnboarding} />
+                )
+              ) : (
+                <Preparing boot={boot} />
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </DialogPrimitive.Content>
+    </DialogPrimitive.Root>
   )
 }
 
@@ -565,12 +570,13 @@ function Preparing({ boot }: { boot: DesktopBootState }) {
 }
 
 function Header() {
-  const { t } = useI18n()
+  const { locale } = useI18n()
+  const welcome = welcomeCopy[locale]
 
   return (
     <div className="bg-(--ui-chat-bubble-background) px-5 pt-5 pb-1">
-      <h2 className="text-[0.9375rem] font-semibold tracking-tight">{t.onboarding.headerTitle}</h2>
-      <p className="mt-1 max-w-xl text-[0.8125rem] leading-5 text-(--ui-text-tertiary)">{t.onboarding.headerDesc}</p>
+      <h2 className="text-[0.9375rem] font-semibold tracking-tight">{welcome.title}</h2>
+      <p className="mt-1 max-w-xl text-[0.8125rem] leading-5 text-(--ui-text-tertiary)">{welcome.description}</p>
     </div>
   )
 }
@@ -599,6 +605,8 @@ const persistShowAll = (value: boolean) => {
 export function Picker({ ctx }: { ctx: OnboardingContext }) {
   const { t, locale } = useI18n()
   const setup = setupCopy[locale]
+  const welcome = welcomeCopy[locale]
+  const [screen, setScreen] = useState<'choice' | 'synapsek' | 'own'>('choice')
   const { localEndpoint, manual, mode, providers } = useStore($desktopOnboarding)
   const [showAll, setShowAll] = useState(readShowAll)
   // Which key-form option to preselect when we flip to 'apikey' mode. The
@@ -637,6 +645,47 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     )
   }
 
+  if (screen !== 'own') {
+    return (
+      <div className="grid gap-4">
+        {screen === 'choice' ? (
+          <>
+            <SynapsekProviderRow label={welcome.synapsek} onClick={() => setScreen('synapsek')} />
+            <Button onClick={() => setScreen('own')} variant="outline">
+              {welcome.own}
+            </Button>
+            <p className="text-xs text-muted-foreground">{welcome.ownHint}</p>
+          </>
+        ) : (
+          <>
+            <Button onClick={() => setScreen('choice')} variant="text">
+              <ChevronLeft className="size-4" />
+              {welcome.back}
+            </Button>
+            {window.hermesDesktop?.synapsekAccount ? (
+              <SynapsekAccountSettings
+                onboarding={{
+                  scope: ctx.scope ?? captureOnboardingScope(ctx.profile),
+                  onReady: stillWanted => confirmSynapsekOnboarding(ctx, stillWanted)
+                }}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground" role="status">
+                {setup.failed}
+              </p>
+            )}
+          </>
+        )}
+        {!manual && (
+          <>
+            <ChooseLaterLink />
+            <p className="text-xs text-muted-foreground">{welcome.laterHint}</p>
+          </>
+        )}
+      </div>
+    )
+  }
+
   const select = (p: OAuthProvider) => {
     setInterfaceMode('advanced')
     void startProviderOAuth(p, ctx)
@@ -645,9 +694,8 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
   const rest = ordered
 
   // "Run models locally" leaves the picker for Settings -> Providers ->
-  // Local Models, where install/download live. First-run: persist the skip
-  // (same contract as ChooseLaterLink) so the blocking overlay never
-  // re-nags; manual mode just closes. window.location keeps this picker
+  // Local Models, where install/download live. Defer for this window while
+  // the user sets up their runtime; manual mode just closes. window.location keeps this picker
   // router-independent (it renders outside the route tree on first run).
   const openLocalModels = () => {
     setInterfaceMode('advanced')
@@ -665,20 +713,10 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
     <div className="grid gap-2">
       <div className="grid max-h-[60dvh] gap-2 overflow-y-auto p-1">
         <p className="text-sm text-muted-foreground">{setup.choose}</p>
-        <SynapsekProviderRow
-          onClick={() => {
-            setInterfaceMode('simple')
-
-            if (manual) {
-              closeManualOnboarding()
-            } else {
-              dismissFirstRunOnboarding()
-            }
-
-            window.location.hash = '#/settings?tab=billing'
-          }}
-        />
-        <p className="text-xs text-muted-foreground">{setup.synapsek}</p>
+        <Button onClick={() => setScreen('choice')} variant="text">
+          <ChevronLeft className="size-4" />
+          {welcome.back}
+        </Button>
         <Button onClick={() => openKeyForm()} variant="outline">
           {setup.api}
         </Button>
@@ -721,15 +759,13 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
   )
 }
 
-// "I'll choose a provider later" — dismisses the first-run picker and persists
-// the skip so it never re-nags. The user connects a provider any time from
-// Settings → Providers. Rendered only on the unconfigured first-run flow.
+// Deferral is session-only; the next launch checks provider readiness again.
 function ChooseLaterLink() {
-  const { t } = useI18n()
+  const { locale } = useI18n()
 
   return (
     <Button className="font-medium" onClick={() => dismissFirstRunOnboarding()} size="xs" type="button" variant="text">
-      {t.onboarding.chooseLater}
+      {welcomeCopy[locale].later}
     </Button>
   )
 }

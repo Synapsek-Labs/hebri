@@ -1,5 +1,5 @@
 const PROVIDER_SETUP_ERROR_RE =
-  /No (?:inference|Hebri) provider(?: is)? configured|no_provider_configured|set an API key/i
+  /No (?:inference|Hebri) provider(?: is)? configured|Hebri is not connected to any AI provider yet|no_provider_configured|set an API key/i
 
 const SESSION_INFO_CREDENTIAL_WARNING_RE = /^No API key configured for provider '[^']*'\. First message will fail\.$/
 

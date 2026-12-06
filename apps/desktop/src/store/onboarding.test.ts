@@ -7,6 +7,7 @@ import type { OAuthProvider } from '@/types/hermes'
 
 import {
   $desktopOnboarding,
+  confirmSynapsekOnboarding,
   type DesktopOnboardingState,
   type OnboardingContext,
   refreshOnboarding,
@@ -82,6 +83,42 @@ function fallbackTimeoutGateway(): OnboardingContext['requestGateway'] {
 }
 
 describe('refreshOnboarding', () => {
+  it('finishes explicit Synapsek activation in manual mode only after readiness, preserving abandoned setup', async () => {
+    $desktopOnboarding.set(baseState({ manual: true }))
+    let ready = false
+
+    const requestGateway: OnboardingContext['requestGateway'] = async method =>
+      (method === 'setup.status' ? { provider_configured: true } : { ok: ready, provider: 'synapsek' }) as never
+
+    const onCompleted = vi.fn()
+    const ctx = { requestGateway, onCompleted }
+    await expect(confirmSynapsekOnboarding(ctx, () => true)).rejects.toThrow('Provider is not ready')
+    expect($desktopOnboarding.get().manual).toBe(true)
+    expect(onCompleted).not.toHaveBeenCalled()
+    await expect(
+      confirmSynapsekOnboarding(
+        {
+          requestGateway: async method => {
+            if (method === 'setup.status') {
+              return { provider_configured: true } as never
+            }
+
+            throw new Error('readiness request timed out')
+          },
+          onCompleted
+        },
+        () => true
+      )
+    ).rejects.toThrow('Provider is not ready')
+    expect(onCompleted).not.toHaveBeenCalled()
+    ready = true
+    await confirmSynapsekOnboarding(ctx, () => false)
+    expect(onCompleted).not.toHaveBeenCalled()
+    await confirmSynapsekOnboarding(ctx, () => true)
+    expect($desktopOnboarding.get().configured).toBe(true)
+    expect($desktopOnboarding.get().manual).toBe(false)
+    expect(onCompleted).toHaveBeenCalledOnce()
+  })
   it('keeps onboarding work in its initiating lifetime and profile', async () => {
     const { startManualOnboarding, startProviderOAuth, saveOnboardingApiKey, closeManualOnboarding } =
       await import('./onboarding')

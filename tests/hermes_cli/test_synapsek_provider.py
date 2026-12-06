@@ -6,6 +6,18 @@ from threading import Event
 import pytest
 
 
+def test_desktop_transport_capability_does_not_select_a_provider():
+    from hermes_cli.auth import _env_key_auto_detected
+    from providers import get_provider_profile
+
+    assert get_provider_profile('synapsek') is not None
+    transport = {'HEBRI_SYNAPSEK_BRIDGE_TOKEN': 'process-capability',
+                 'HEBRI_SYNAPSEK_BRIDGE_URL': 'http://127.0.0.1:12345/v1'}
+    assert _env_key_auto_detected(lambda key: transport.get(key, ''), None) is None
+    # The transport must not override a separately authenticated provider either.
+    assert _env_key_auto_detected(lambda key: transport.get(key, ''), 'anthropic') is None
+
+
 @pytest.mark.parametrize('settlement_error', [False, True])
 def test_synapsek_sdk_stream_keeps_tool_result_pending_until_receipt(settlement_error):
     """The real SDK must raise on a late billing error, not return a tool turn."""

@@ -51,8 +51,7 @@ export type ChatMessage = {
   /** Exact gateway receipt; whole-turn coverage is never inferred from prose. */
   persistedTurn?: PersistedTurn
   /** Whole-turn wall-clock seconds (message.start → message.complete),
-   *  stamped by the desktop when it watched the turn run. Absent for
-   *  messages hydrated from history — the backend doesn't persist it. */
+   *  saved by the backend on completed turns; older history can lack it. */
   durationS?: number
   /** Composer attachment ref strings (`@file:...`, `@image:...`) sent with this user message. */
   attachmentRefs?: string[]

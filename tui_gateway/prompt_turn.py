@@ -10,6 +10,7 @@ post-turn follow-ups (queued prompt, goal continuation, notifications).
 from __future__ import annotations
 
 import dataclasses
+import time
 
 from .method_ctx import HandlerRegistry, bind_module
 
@@ -494,6 +495,7 @@ class _TurnRun:
     prompt_text: str = ""
     marker_key: str = ""
     receipt_attempted: bool = False
+    started_monotonic: float = dataclasses.field(default_factory=time.monotonic)
 
 
 def _adopt_out_of_band_turns(session: dict) -> None:
@@ -803,6 +805,25 @@ def _persisted_turn_receipt(st: _TurnRun, raw: Any, status: str) -> dict | None:
     return receipt
 
 
+def _save_turn_timing(session: dict, st: _TurnRun, receipt: dict) -> None:
+    """Record a completed turn's elapsed wall time without changing model-facing content."""
+    final_id = receipt.get("final_assistant_row_id")
+    if final_id is None:
+        return
+    timing = {"duration_s": max(0.0, time.monotonic() - st.started_monotonic),
+              "completed_at": time.time()}
+    receipt.update(timing)
+    try:
+        with _session_db(session) as db:
+            if db is not None:
+                owner = getattr(st.agent, "session_id", None) or session.get("session_key")
+                if db.set_message_turn_timing(owner, final_id, timing):
+                    last = st.result["messages"][-1]
+                    last["display_metadata"] = {**(last.get("display_metadata") or {}), "turn_timing": timing}
+    except Exception:
+        logger.debug("Could not persist turn timing", exc_info=True)
+
+
 def _complete_turn_payload(session: dict, st: _TurnRun, status_note: str | None, cols: int):
     """``(payload, raw, status)`` for message.complete; retains/clears the inflight turn and
     settles the hosted-room terminal receipt."""
@@ -823,6 +844,7 @@ def _complete_turn_payload(session: dict, st: _TurnRun, status_note: str | None,
         raw = _bot_mode_delivery_text(raw, successful=status == "complete")
     payload = {"text": raw, "usage": _get_usage(agent), "status": status}
     if receipt := _persisted_turn_receipt(st, raw, status):
+        _save_turn_timing(session, st, receipt)
         payload["persisted_turn"] = receipt
     if last_reasoning:
         payload["reasoning"] = last_reasoning

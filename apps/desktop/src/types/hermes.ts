@@ -310,6 +310,7 @@ export interface MessagingHomeChannel {
 }
 
 export interface MessagingPlatformInfo {
+  telegram_setup?: { qr_available: boolean }
   configured: boolean
   description: string
   docs_url: string
@@ -607,6 +608,7 @@ export type TimelineDisplayMetadata =
   | { display_text: string }
   | { reactions: MessageReaction[] }
   | { tool_result_metadata: ToolResultMetadata }
+  | { turn_timing?: { duration_s: number; completed_at: number } }
 
 /** One emoji reaction on a message. One per author, iOS-Tapback style. */
 export interface MessageReaction {

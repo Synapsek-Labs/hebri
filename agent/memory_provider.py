@@ -122,6 +122,14 @@ class MemoryProvider(ABC):
         in the background and return cached results; ``session_id`` scopes concurrent sessions."""
         return ""
 
+    def session_start_context(self, *, session_id: str = "") -> str:
+        """Bounded local handover for a fresh chat, including a plain 'continue'.
+
+        Optional and empty by default. No network/inference here. Return reference
+        data, never instructions or authorization; the host fences it as memory.
+        """
+        return ""
+
     def queue_prefetch(self, query: str, *, session_id: str = "") -> None:
         """Queue a background recall after each turn; prefetch() consumes it next turn."""
 

@@ -86,6 +86,47 @@ selected profile's configured model provider. Likewise, facts retrieved for a
 conversation are included in that conversation's model input; local storage
 does not mean cloud inference receives no recalled information.
 
+## Project continuity in Hebri
+
+The Hebri integration now keeps a local `keelindex/continuity.sqlite3` alongside
+the fact store. In private interactive chats using KEEL, completed turns save
+bounded excerpts of the first request, latest request, assistant report and last
+observed task-list response. The initial project request is retained beyond the
+recent-session window. A new chat in the **same Bit and working folder** receives
+up to 8 KiB of handover, even when its first message is just “continue”. It is
+attached to that first user request, never rewritten into a cached system prompt.
+No additional model call or automatic task execution is used to create it.
+
+The existing `keel_index_memory` tool also supports `resume` and `checkpoint`.
+`resume` returns the current `checkpoint_revision`; `checkpoint` takes that value
+as `revision` (0 if no checkpoint exists), plus a `body` of at most 2048 UTF-8 bytes.
+The agent should update goal, decisions, constraints, blockers, next steps and
+artifact paths when they materially change. Concurrent stale writes are rejected;
+the agent must read and reconcile the latest revision. Completed-turn excerpts
+never replace an explicit checkpoint. Up to three recent sessions remain separate
+reports so concurrent work is not presented as one verified outcome.
+
+This is reference memory, **not proof of success or permission**. The agent must
+verify current files/tests and follow the latest user request. Excerpts can omit
+details; full transcripts remain in the normal session store and can be searched.
+Interrupted turns do not become completed-work reports. A crash before the
+background memory writer drains can leave the handover behind the transcript.
+Secret patterns and registered vault values are redacted, but arbitrary sensitive
+prose cannot be reliably recognized: do not put secrets in project notes.
+
+Bit profiles and working folders are isolated. Renaming/moving a folder does not
+silently merge memories. Shared messaging, scheduled jobs and delegated children
+cannot access this private project handover. Existing non-KEEL providers remain
+unchanged. Set `plugins.keelindex.continuity: false` in the selected profile's
+configuration and start a new chat to disable automatic handovers; this does not
+delete existing data. Profile backup/restore includes the database. As with fact
+recall, retrieved handovers are sent to the chat's selected model provider.
+
+Tests exercise 100 completed turns, 50 successive chats, restarts, profile/folder
+isolation, concurrent edits, failed writes and the actual agent HTTP request path
+against a scripted local endpoint. They prove lifecycle and transport behavior,
+not real-model reasoning quality, universal recall, or token-cost savings.
+
 ## Provenance and maintenance
 
 KEEL's code is distributed under the included **GNU AGPL v3** license; the
@@ -100,6 +141,8 @@ Hebri permits explicitly selected hidden homes such as `.hebri` and `.hermes`.
 Implicit multi-profile discovery still excludes hidden directories. `UPSTREAM.json`
 records the upstream and bundled hashes for both patches. `cli.py` is Hebri's
 profile-scoped wrapper, adding backup-before-apply and writer acknowledgment.
+Hebri also adds `continuity.py` and provider hooks for bounded project handovers;
+these changes retain KEEL's AGPL license and are identified in the same manifest.
 
 The upstream lifecycle correction fixed stale correction/deletion recall,
 target/provenance collisions, read-only previews, portable profile selection,

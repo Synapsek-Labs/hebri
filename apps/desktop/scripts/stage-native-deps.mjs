@@ -26,10 +26,13 @@ import {
 } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { isMain } from './utils.mjs'
+import { patchNativeTar } from '../../../scripts/patch-native-tar.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const projectRoot = resolve(here, '..')
 const require = createRequire(import.meta.url)
+
+patchNativeTar()
 
 function makeExecutable(filePath) {
   chmodSync(filePath, 0o755)

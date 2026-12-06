@@ -1,7 +1,7 @@
 export const HEBRI_SITE_URL = 'https://synapseklabs.org'
-export const HEBRI_REPOSITORY_URL = 'https://github.com/satoshilove/hebri'
+export const HEBRI_REPOSITORY_URL = 'https://github.com/Synapsek-Labs/hebri'
 export const HEBRI_SUPPORT_URL = `${HEBRI_REPOSITORY_URL}/issues`
-export const HEBRI_MESSAGING_GUIDE_URL = `${HEBRI_REPOSITORY_URL}#cli-vs-messaging-quick-reference`
+export const HEBRI_MESSAGING_GUIDE_URL = `${HEBRI_REPOSITORY_URL}/blob/main/docs/messaging.md`
 
 const UPSTREAM_DOCS_HOSTS = new Set(['hermes-agent.nousresearch.com'])
 
@@ -29,7 +29,10 @@ export function hebriOwnedHelpUrl(value: string | null | undefined): string | nu
     const url = new URL(raw)
     const host = url.hostname.toLowerCase()
 
-    if (UPSTREAM_DOCS_HOSTS.has(host)) {
+    if (
+      UPSTREAM_DOCS_HOSTS.has(host) ||
+      (host === 'synapseklabs.org' && url.pathname.startsWith('/docs/user-guide/messaging'))
+    ) {
       return HEBRI_MESSAGING_GUIDE_URL
     }
 

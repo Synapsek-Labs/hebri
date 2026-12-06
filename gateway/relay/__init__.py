@@ -409,7 +409,7 @@ def _resolve_relay_identity_token() -> str:
           ``$DOMINO_API_PROXY/access-token``): a plain GET whose body IS the token,
           raw JWT or a JSON envelope with ``access_token``. Possession of the
           (typically loopback) endpoint is the credential.
-      2.  Nous Portal (default): ``resolve_nous_access_token()``.
+      2.  Nous Portal, only for an explicitly selected Nous model provider.
 
     Raises on failure; callers decide whether that's fatal (enroll CLI) or a graceful
     boot no-op (self-provision).
@@ -425,6 +425,12 @@ def _resolve_relay_identity_token() -> str:
     token_url, client_id, client_secret, scope = (env[k] for k in _IDP_KEYS)
 
     if not token_url:
+        model = _load_cfg().get("model", {})
+        if not isinstance(model, dict) or model.get("provider") != "nous":
+            raise RuntimeError(
+                "Configure the relay's own credentials or gateway.idp before connecting. "
+                "A Synapsek account does not authorize a Nous relay identity."
+            )
         from hermes_cli.auth import resolve_nous_access_token
 
         return resolve_nous_access_token()

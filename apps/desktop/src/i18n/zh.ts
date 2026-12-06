@@ -2726,11 +2726,13 @@ export const zh = defineLocale({
     restarting: '正在重启…',
     restartFailedManual: '网关重启失败 — 请手动重启并检查网关日志。',
     telegramQr: {
+      manualSetupHelp:
+        '此安装无法使用二维码设置。请通过 @BotFather 创建机器人，然后在下方输入令牌和允许的 Telegram 用户 ID。',
       title: '选择连接 Telegram 机器人的方式',
-      subtitle: '两种方式都会连接一个由你控制的机器人，凭据仅保存在此 Hebri 安装中。',
+      subtitle: '二维码设置使用已配置的外部机器人管理服务。该服务会处理机器人凭据。请先确认服务运营方再继续。',
       quickSetup: '快速设置',
       recommended: '推荐',
-      quickHelp: '扫描二维码并在 Telegram 中确认。Hebri 会自动创建机器人并识别你的 Telegram 用户 ID。',
+      quickHelp: '二维码设置使用已配置的外部机器人管理服务。该服务会处理机器人凭据。请先确认服务运营方再继续。',
       createWithQr: '通过二维码创建',
       starting: '正在启动…',
       replaceWarning: 'Telegram 凭据已配置。保存后，新的二维码设置或机器人令牌将替换当前机器人。',
@@ -4579,6 +4581,7 @@ export const zh = defineLocale({
       thoughtBriefly: '思考了片刻',
       thoughtFor: duration => `思考了 ${duration}`,
       turnDuration: duration => `本轮耗时 ${duration}`,
+      turnFinishedAt: time => `结束于 ${time}`,
       today: time => `今天，${time}`,
       yesterday: time => `昨天，${time}`,
       copy: '复制',

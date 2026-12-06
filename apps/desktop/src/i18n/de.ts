@@ -3324,13 +3324,15 @@ export const de = defineLocale({
     restartAgain: 'Erneut neu starten',
     openLogs: 'Logs öffnen',
     telegramQr: {
+      manualSetupHelp:
+        'Die QR-Einrichtung ist hier nicht verfügbar. Erstelle mit @BotFather einen Bot und trage unten seinen Token und die erlaubten Telegram-Nutzer-IDs ein.',
       title: 'Wählen Sie, wie Sie Ihren Telegram-Bot verbinden',
       subtitle:
-        'Beide Optionen verbinden einen Bot, den Sie kontrollieren, und speichern seine Zugangsdaten nur in dieser Hebri-Installation.',
+        'Die QR-Einrichtung nutzt den konfigurierten externen Bot-Dienst. Dieser verarbeitet die Bot-Zugangsdaten. Prüfe den Betreiber, bevor du fortfährst.',
       quickSetup: 'Schnelleinrichtung',
       recommended: 'Empfohlen',
       quickHelp:
-        'Scannen Sie einen QR-Code und bestätigen Sie in Telegram. Hebri legt den Bot an und erkennt Ihre Telegram-Benutzer-ID automatisch.',
+        'Die QR-Einrichtung nutzt den konfigurierten externen Bot-Dienst. Dieser verarbeitet die Bot-Zugangsdaten. Prüfe den Betreiber, bevor du fortfährst.',
       createWithQr: 'Mit QR-Code anlegen',
       starting: 'Wird gestartet…',
       replaceWarning:
@@ -5327,6 +5329,7 @@ export const de = defineLocale({
       thoughtBriefly: 'Kurz nachgedacht',
       thoughtFor: duration => `${duration} nachgedacht`,
       turnDuration: duration => `Dieser Turn dauerte ${duration}`,
+      turnFinishedAt: time => `Beendet: ${time}`,
       today: time => `Heute, ${time}`,
       yesterday: time => `Gestern, ${time}`,
       copy: 'Kopieren',
