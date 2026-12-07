@@ -58,6 +58,38 @@ try {
     $PythonFallbackVersions = @()
 
     $managedRoot = Initialize-ManagedPythonEnvironment
+    # An old or incomplete directory does not explain the current uv failure.
+    foreach ($name in @('cpython-3.8.1-stale', 'cpython-3.8-stale')) {
+        New-Item -ItemType Directory -Path (Join-Path $managedRoot $name) | Out-Null
+    }
+    $script:UvCmd = Join-Path $testRoot 'failing-uv.cmd'
+    '@echo off', 'type "%~dp0failure.txt" 1>&2', 'exit /b 1' | Set-Content -LiteralPath $script:UvCmd -Encoding Ascii
+    foreach ($case in @(
+        @{ Detail = 'request timed out'; Expected = 'download timed out' },
+        @{ Detail = 'link creation failed (os error 448)'; Expected = 'untrusted mount point' },
+        @{ Detail = 'archive could not be decoded'; Expected = 'uv could not install managed Python' }
+    )) {
+        Set-Content -LiteralPath (Join-Path $testRoot 'failure.txt') -Value $case.Detail -Encoding Ascii
+        $output = @(& {
+            try { Stage-Python } catch { Write-Output ("STAGE FAILED: " + $_.Exception.Message) }
+        } 6>&1) -join [Environment]::NewLine
+        Assert-True ($output -match ("STAGE FAILED: .*" + $case.Expected)) "stage identifies $($case.Detail)"
+        if ($case.Detail -notmatch '448') {
+            Assert-True ($output -notmatch 'Windows 11|untrusted mount point|error 448') 'unrelated uv failure has no mount-point warning'
+        }
+    }
+    # A successful retry with no interpreter supersedes an earlier uv failure.
+    @(
+        '@echo off'
+        'if "%2"=="find" exit /b 1'
+        'if exist "%~dp0retried" exit /b 0'
+        'echo tried>"%~dp0retried"'
+        'echo request timed out 1>&2'
+        'exit /b 1'
+    ) | Set-Content -LiteralPath $script:UvCmd -Encoding Ascii
+    $reason = ''
+    try { Stage-Python } catch { $reason = $_.Exception.Message }
+    Assert-True ($reason -match 'could not verify a usable interpreter') 'an unverified successful retry supersedes the original download failure'
     $exactRoot = Join-Path $managedRoot "cpython-$minor.$patch-windows-x86_64-none"
     $minorLink = Join-Path $managedRoot "cpython-$minor-windows-x86_64-none"
     $systemPythonRoot = Split-Path -Parent $systemPython

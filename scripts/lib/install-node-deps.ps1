@@ -65,14 +65,9 @@ function Invoke-HebriNodeInstall {
         }
     }
 
-    # Wall-clock ceiling for each npm / Playwright invocation in this stage.
-    # scripts/install.sh has time-boxed the same work with
-    # ``run_with_timeout "$NODE_DEPS_TIMEOUT"`` (600s default) since #39219;
-    # Windows never got the guard, so a stalled registry fetch or a wedged
-    # Chromium extraction (#76222, #84614) froze the installer forever -- one
-    # user left it running 12+ hours overnight.  Same env override as bash
-    # for very slow links.
-    $nodeDepsTimeoutSec = 600
+    # Each command gets its own budget for a cold download and extraction.
+    # Keep a finite limit for wedged npm installs and Chromium extractions.
+    $nodeDepsTimeoutSec = 30 * 60
     if ($env:NODE_DEPS_TIMEOUT -match '^\d+$') {
         $nodeDepsTimeoutSec = [int]$env:NODE_DEPS_TIMEOUT
     }
@@ -109,12 +104,9 @@ function Invoke-HebriNodeInstall {
                 return $true
             }
             if ($code -eq 124) {
-                Write-Warn "$label npm install timed out after $([math]::Round($nodeDepsTimeoutSec / 60)) minutes -- a stalled download, wedged extraction, or file lock is the usual cause."
-                Write-Info "  Re-run the installer to retry (completed stages are skipped)."
-                Write-Info "  Slow connection? Raise the ceiling: set NODE_DEPS_TIMEOUT to seconds (default 600)."
-            } else {
-                Write-Warn "$label npm install failed -- exit code $code"
+                throw [TimeoutException]::new("$label npm install exceeded its $nodeDepsTimeoutSec-second limit. For a slower connection, increase NODE_DEPS_TIMEOUT (seconds) and retry setup. See $logPath.")
             }
+            Write-Warn "$label npm install failed -- exit code $code"
             if (Test-Path $logPath) {
                 $errText = (Get-Content $logPath -Raw -ErrorAction SilentlyContinue)
                 if ($errText) {
@@ -130,6 +122,8 @@ function Invoke-HebriNodeInstall {
             }
             Write-Info "Run manually later: cd `"$installDir`"; npm install"
             return $false
+        } catch [TimeoutException] {
+            throw
         } catch {
             if ($prevEAP) { $ErrorActionPreference = $prevEAP }
             Write-Warn "$label npm install could not be launched: $_"
@@ -204,12 +198,7 @@ function Invoke-HebriNodeInstall {
                     # the returned exit code instead, which is the reliable
                     # signal.
                     #
-                    # The wall-clock ceiling is the #76222 / #84614 fix: the
-                    # Chromium download reaches 100% and the extraction wedges
-                    # (or the registry fetch stalls), and without a bound the
-                    # installer sits on this line forever.  bash has carried
-                    # the same 600s guard via run_playwright_install since
-                    # #39219.
+                    # Bound the extraction as well as the download (#76222, #84614).
                     $ErrorActionPreference = "Continue"
                     $pwCode = _Invoke-NativeWithTimeout $npxExe "--no-install playwright install chromium" `
                         $InstallDir $pwLog $nodeDepsTimeoutSec
@@ -218,8 +207,7 @@ function Invoke-HebriNodeInstall {
                         Write-Success "Playwright Chromium installed (browser tools ready)"
                         Remove-Item -Force $pwLog -ErrorAction SilentlyContinue
                     } elseif ($pwCode -eq 124) {
-                        Write-Warn "Playwright Chromium install timed out after $([math]::Round($nodeDepsTimeoutSec / 60)) minutes."
-                        Write-Warn "This usually means a stalled download or a wedged archive extraction (a locked previous browser version can also cause it)."
+                        Write-Warn "Playwright Chromium install exceeded its $nodeDepsTimeoutSec-second limit. For a slower connection, increase NODE_DEPS_TIMEOUT (seconds) and retry."
                         Write-Warn "Browser tools will not work until Chromium is installed."
                         if (Test-Path $pwLog) { Write-Info "  Partial log: $pwLog" }
                         Write-Info "Run manually later: cd `"$InstallDir`"; npx playwright install chromium"
