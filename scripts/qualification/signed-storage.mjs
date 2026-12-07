@@ -66,9 +66,14 @@ for (const phase of ['write', 'read-and-rotate', 'verify-rotation']) {
     })
     const result = await call('Runtime.evaluate', {
       expression: `globalThis.__hebriStorageQualification = (async () => {
-        const req = process.getBuiltinModule('module').createRequire(process.execPath);
-        let electron;
         const deadline = Date.now() + 30000;
+        while (typeof process.getBuiltinModule('module').createRequire !== 'function') {
+          if (Date.now() >= deadline) throw new Error('Electron module loader did not become ready');
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        const req = process.getBuiltinModule('module').createRequire(process.execPath);
+        globalThis.__hebriQualificationRequire = req;
+        let electron;
         while (!electron) {
           try { electron = req('electron'); } catch (error) {
             if (Date.now() >= deadline) throw error;
@@ -85,7 +90,7 @@ for (const phase of ['write', 'read-and-rotate', 'verify-rotation']) {
     assert.equal(result.result.value.version, '0.17.35')
     results.push(result.result.value)
     // Let the real app shut down normally, then start a genuinely new process.
-    await call('Runtime.evaluate', { expression: "setTimeout(() => process.getBuiltinModule('module').createRequire(process.execPath)('electron').app.quit(), 100); true", returnByValue: true })
+    await call('Runtime.evaluate', { expression: "setTimeout(() => globalThis.__hebriQualificationRequire('electron').app.quit(), 100); true", returnByValue: true })
     socket.close()
     socket = null
     await Promise.race([once(child, 'exit'), new Promise((_, reject) => setTimeout(() => reject(new Error('App did not quit')), 15000).unref())])
