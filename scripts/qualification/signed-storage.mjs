@@ -67,11 +67,11 @@ for (const phase of ['write', 'read-and-rotate', 'verify-rotation']) {
     const result = await call('Runtime.evaluate', {
       expression: `globalThis.__hebriStorageQualification = (async () => {
         const deadline = Date.now() + 30000;
-        while (typeof process.getBuiltinModule('module').createRequire !== 'function') {
+        while (typeof process.execPath !== 'string' || typeof process.getBuiltinModule('module').createRequire !== 'function') {
           if (Date.now() >= deadline) throw new Error('Electron module loader did not become ready');
           await new Promise(resolve => setTimeout(resolve, 100));
         }
-        const req = process.getBuiltinModule('module').createRequire(process.execPath);
+        const req = process.getBuiltinModule('module').createRequire(${JSON.stringify(binary)});
         globalThis.__hebriQualificationRequire = req;
         let electron;
         while (!electron) {
