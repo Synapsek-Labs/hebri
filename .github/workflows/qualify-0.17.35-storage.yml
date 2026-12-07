@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   native-storage:
@@ -46,7 +47,11 @@ jobs:
           # byte-identical to the immutable release source.
           git diff --exit-code dfb34249fedf916c8b33b56736171c236232a4b1 HEAD -- apps/desktop/electron
           mkdir signed-package
-          gh release download v0.17.35 --repo Synapsek-Labs/hebri --pattern "Hebri-0.17.35-mac-${ARCH}.zip" --dir signed-package
+          test "$(gh api repos/Synapsek-Labs/hebri/actions/runs/47800602434 --jq .head_sha)" = dfb34249fedf916c8b33b56736171c236232a4b1
+          test "$(gh api repos/Synapsek-Labs/hebri/actions/runs/47800602434 --jq .conclusion)" = success
+          # Read-only workflow tokens cannot see draft releases. Use the signed
+          # run artifact and require its ZIP to match the verified draft digest.
+          gh run download 47800602434 --repo Synapsek-Labs/hebri --name "hebri-macos-${ARCH}" --dir signed-package
           cd signed-package
           printf '%s  %s\n' "$EXPECTED_SHA256" "Hebri-0.17.35-mac-${ARCH}.zip" | shasum -a 256 -c -
           ditto -x -k "Hebri-0.17.35-mac-${ARCH}.zip" .
