@@ -1,4 +1,4 @@
-import type { DesktopBootstrapEvent, DesktopBootstrapState } from '@/global'
+import type { DesktopBootstrapEvent, DesktopBootstrapStageState, DesktopBootstrapState } from '@/global'
 
 import { BACKEND_BOOT_WAIT_TIMEOUT_MS, TimeoutError } from './with-timeout'
 
@@ -7,8 +7,8 @@ interface BootstrapSource {
   onBootstrapEvent?: (listener: (event: DesktopBootstrapEvent) => void) => () => void
 }
 
-// Installation downloads dependencies; it is not a backend health check. Keep
-// that work bounded without charging the user's setup choice against either timer.
+// A slow download can outlast a backend health check. Bound installation
+// inactivity and give the backend its own startup budget after setup completes.
 export const INSTALL_WAIT_TIMEOUT_MS = 30 * 60_000
 
 export function waitForDesktopBackend<T>(
@@ -19,6 +19,8 @@ export function waitForDesktopBackend<T>(
   return new Promise<T>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined
     let mode: 'backend' | 'choice' | 'install' | undefined
+    const stages = new Map<string, DesktopBootstrapStageState>()
+    const recentStageLines: string[] = []
     let settled = false
     let eventSeen = false
     let unsubscribe: (() => void) | undefined
@@ -36,23 +38,30 @@ export function waitForDesktopBackend<T>(
 
     const abort = () => finish(new Error('Desktop connection cancelled'))
 
-    const transition = (next: typeof mode) => {
-      if (settled || mode === next) {return}
-      mode = next
+    const resetTimer = () => {
       clearTimeout(timer)
 
-      if (next === 'choice') {return}
+      if (mode === 'choice') {return}
+      const installing = mode === 'install'
       timer = setTimeout(
         () =>
           finish(
             new TimeoutError(
-              next === 'install'
-                ? 'Hebri installation did not finish in 30 minutes. Check the installer output and retry.'
+              installing
+                ? 'Hebri installation showed no progress for 30 minutes. Check the installer output and retry.'
                 : 'Timed out connecting to Hebri backend'
             )
           ),
-        next === 'install' ? INSTALL_WAIT_TIMEOUT_MS : BACKEND_BOOT_WAIT_TIMEOUT_MS
+        installing ? INSTALL_WAIT_TIMEOUT_MS : BACKEND_BOOT_WAIT_TIMEOUT_MS
       )
+    }
+
+    const transition = (next: typeof mode) => {
+      if (settled || mode === next) {return}
+      mode = next
+      stages.clear()
+      recentStageLines.length = 0
+      resetTimer()
     }
 
     signal.addEventListener('abort', abort, { once: true })
@@ -65,8 +74,29 @@ export function waitForDesktopBackend<T>(
 
     transition('backend')
     unsubscribe = desktop.onBootstrapEvent?.(event => {
-      // Log/stage traffic does not supersede a lifecycle snapshot. In
-      // particular, a reloaded renderer may have missed the manifest.
+      if (settled) {return}
+      // Only lifecycle events supersede the snapshot. A renderer reloading
+      // during setup may receive stage output before it learns setup is active.
+      if (event.type === 'stage' && mode === 'install') {
+        const previous = stages.get(event.name)
+        if (event.state === 'pending' || event.state === previous) {return}
+        if (previous && previous !== 'pending' && previous !== 'running') {return}
+        stages.set(event.name, event.state)
+        recentStageLines.length = 0
+        resetTimer()
+        return
+      }
+      if (event.type === 'log' && mode === 'install' && event.stage && stages.get(event.stage) === 'running') {
+        const line = event.line.trim()
+        // A stalled process may repeat several status lines. Remember a small
+        // window without collecting the installer's entire output here.
+        if (line && !recentStageLines.includes(line)) {
+          recentStageLines.push(line)
+          if (recentStageLines.length > 16) {recentStageLines.shift()}
+          resetTimer()
+        }
+        return
+      }
       if (!['setup-choice', 'manifest', 'complete', 'dismissed', 'failed'].includes(event.type)) {return}
       eventSeen = true
 
@@ -82,7 +112,12 @@ export function waitForDesktopBackend<T>(
         if (eventSeen || settled) {return}
 
         if (state.error) {finish(new Error(state.error))}
-        else {transition(state.setupChoice ? 'choice' : state.active ? 'install' : 'backend')}
+        else {
+          transition(state.setupChoice ? 'choice' : state.active ? 'install' : 'backend')
+          if (mode === 'install') {
+            for (const [name, stage] of Object.entries(state.stages ?? {})) {stages.set(name, stage.state)}
+          }
+        }
       })
       .catch(() => undefined)
     Promise.resolve()

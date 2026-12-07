@@ -17,7 +17,14 @@ function Invoke-HebriLockedSync {
         if ($RepairEntryPoints) { $arguments += ' --reinstall-package hermes-agent' }
         $logPath = Join-Path $HermesHome 'logs\install-python.log'
         New-Item -ItemType Directory -Path (Split-Path $logPath) -Force | Out-Null
-        $code = _Invoke-NativeWithTimeout $UvCmd $arguments $InstallDir $logPath 600
+        # uv can be silent for an entire wheel transfer when stderr is redirected.
+        # Its HTTP read timeout handles a stalled connection; this larger budget
+        # bounds the whole sync, including retries, unpacking and installation.
+        $syncTimeoutMinutes = 30
+        $code = _Invoke-NativeWithTimeout $UvCmd $arguments $InstallDir $logPath ($syncTimeoutMinutes * 60)
+        if ($code -eq 124) {
+            throw "Python package installation exceeded $syncTimeoutMinutes minutes. Retry setup to reuse cached packages. See $logPath for download or installation errors."
+        }
         if ($code -ne 0) {
             throw "Verified Python installation failed (exit $code). Check $logPath and retry; the dependency lock was preserved."
         }

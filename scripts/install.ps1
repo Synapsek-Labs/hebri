@@ -1482,7 +1482,31 @@ function Resolve-AvailablePythonVersion {
     return $null
 }
 
+function Invoke-ManagedPythonInstall {
+    param([string]$Version)
+    # uv writes ordinary download progress to stderr. Keep Windows PowerShell
+    # 5.1 from throwing on it and let the caller probe the actual interpreter.
+    $ErrorActionPreference = "Continue"
+    $output = & $UvCmd python install $Version --no-bin --no-registry --no-config 2>&1
+    $code = $LASTEXITCODE
+    if ($code -eq 0) {
+        $script:PythonInstallFailureReason = "uv finished installing Python $Version, but the installer could not verify a usable interpreter in the managed Python directory."
+        return
+    }
+
+    $detail = $output -join [Environment]::NewLine
+    Write-Host $detail -ForegroundColor DarkGray
+    if ($detail -match '\b(?:os error|winerror)\s+448\b|\buntrusted mount point\b') {
+        $script:PythonInstallFailureReason = "Windows reported an untrusted mount point (error 448) while installing Python $Version. Check the managed Python directory and retry."
+    } elseif ($detail -match '\btimed?\s*out\b') {
+        $script:PythonInstallFailureReason = "The managed Python $Version download timed out. Check the connection to the Python download host and retry."
+    } else {
+        $script:PythonInstallFailureReason = "uv could not install managed Python $Version (exit $code). Check the uv output above and retry."
+    }
+}
+
 function Test-Python {
+    $script:PythonInstallFailureReason = "Managed Python $PythonVersion is unavailable. Check the installer output and retry."
     Initialize-ManagedPythonEnvironment | Out-Null
     Write-Info "Checking Python $PythonVersion..."
 
@@ -1498,24 +1522,8 @@ function Test-Python {
     
     # Python not found -- use uv to install it (no admin needed!)
     Write-Info "Python $PythonVersion not found, installing via uv..."
-    # Capture EAP outside the try block so the catch's restore call always
-    # has a meaningful value (see Install-Uv for the full rationale).
-    $prevEAP = $ErrorActionPreference
     try {
-        # Temporarily relax ErrorActionPreference: uv writes download progress
-        # ("Downloading cpython-3.11.15-windows-x86_64-none (24.5MiB)") to
-        # stderr.  With $ErrorActionPreference = "Stop" (set at the top of this
-        # script) PowerShell wraps stderr lines from native commands as
-        # ErrorRecord objects when captured via 2>&1, then throws a terminating
-        # exception on the first one -- even though uv exits 0 and Python was
-        # installed successfully.  Verify success via `uv python find`
-        # afterwards, which is the reliable signal regardless of exit-code
-        # semantics or stderr noise.  This fix was previously landed as
-        # commit ec1714e71 and then lost in a release squash; reapplied here.
-        $ErrorActionPreference = "Continue"
-        $uvOutput = & $UvCmd python install $PythonVersion --no-bin --no-registry --no-config 2>&1
-        $uvExitCode = $LASTEXITCODE
-        $ErrorActionPreference = $prevEAP
+        Invoke-ManagedPythonInstall $PythonVersion
 
         # Check if Python is now available (more reliable than exit code
         # since uv may return non-zero due to "already installed" etc.)
@@ -1533,10 +1541,8 @@ function Test-Python {
         # path, recreates the link as a junction (no privilege needed), and
         # succeeds. Verified empirically on an affected machine; retry once
         # before falling through.
-        Write-Info "Retrying managed Python install (link repair pass)..."
-        $ErrorActionPreference = "Continue"
-        & $UvCmd python install $PythonVersion --no-bin --no-registry --no-config 2>&1 | Out-Null
-        $ErrorActionPreference = $prevEAP
+        Write-Info "Retrying managed Python install..."
+        Invoke-ManagedPythonInstall $PythonVersion
         $resolvedPython = Resolve-AvailablePythonVersion
         if ($resolvedPython) {
             $ver = & $resolvedPython.Path --version 2>$null
@@ -1555,14 +1561,7 @@ function Test-Python {
             return $true
         }
 
-        # uv ran but Python still not findable -- show what happened
-        if ($uvExitCode -ne 0) {
-            Write-Warn "uv python install output:"
-            Write-Host $uvOutput -ForegroundColor DarkGray
-        }
     } catch {
-        # Restore EAP in case the try block threw before the assignment
-        if ($prevEAP) { $ErrorActionPreference = $prevEAP }
         Write-Warn "uv python install error: $_"
     }
 
@@ -1572,10 +1571,7 @@ function Test-Python {
     foreach ($fallbackVer in $PythonFallbackVersions) {
         try {
             Write-Info "Trying managed Python fallback $fallbackVer..."
-            $previousFallbackEAP = $ErrorActionPreference
-            $ErrorActionPreference = "Continue"
-            & $UvCmd python install $fallbackVer --no-bin --no-registry --no-config 2>&1 | Out-Null
-            $ErrorActionPreference = $previousFallbackEAP
+            Invoke-ManagedPythonInstall $fallbackVer
             $resolvedPython = Resolve-AvailablePythonVersion
             if ($resolvedPython) {
                 $ver = & $resolvedPython.Path --version 2>$null
@@ -1586,7 +1582,7 @@ function Test-Python {
                 # Same first-link-creation quirk as the preferred version
                 # above: one more pass lets uv's repair path recreate the
                 # minor-version link (junction) for this fallback.
-                & $UvCmd python install $fallbackVer --no-bin --no-registry --no-config 2>&1 | Out-Null
+                Invoke-ManagedPythonInstall $fallbackVer
                 $resolvedPython = Resolve-AvailablePythonVersion
                 if ($resolvedPython) {
                     $ver = & $resolvedPython.Path --version 2>$null
@@ -1603,23 +1599,11 @@ function Test-Python {
                 }
             }
         } catch {
-            if ($previousFallbackEAP) { $ErrorActionPreference = $previousFallbackEAP }
+            Write-Warn "uv python install error: $_"
         }
     }
 
-    Write-Err "Failed to install Python $PythonVersion"
-    # Distinguish "could not download" from "downloaded but the OS refused the
-    # minor-version link" (WinError 448, "untrusted mount point" -- OneDrive
-    # Files On-Demand / Windows 11 24H2): the latter is not a network problem.
-    $managedRoot = Initialize-ManagedPythonEnvironment
-    $extracted = @(Get-ChildItem -LiteralPath $managedRoot -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^cpython-(\d+\.\d+)\.\d+' })
-    if ($extracted.Count -gt 0) {
-        Write-Warn "Python downloaded, but Windows refused to create its version link (os error 448, 'untrusted mount point')."
-        Write-Warn "Known Windows 11 / OneDrive Files On-Demand quirk -- not a network problem. Retry; if it persists, reboot and retry, or disable Files On-Demand temporarily."
-    } else {
-        Write-Info "Check network access to uv's managed Python downloads, then retry."
-    }
+    Write-Err $script:PythonInstallFailureReason
     return $false
 }
 
@@ -4512,7 +4496,7 @@ $InstallStages += @(
 # (the default-invocation case where Main runs everything in one
 # process), and throws cleanly if uv truly isn't installed yet.
 function Stage-Uv               { if (-not (Install-Uv))     { throw "uv installation failed" } }
-function Stage-Python           { Resolve-UvCmd; if (-not (Test-Python))    { throw "Python $PythonVersion not available" } }
+function Stage-Python           { Resolve-UvCmd; if (-not (Test-Python))    { throw $script:PythonInstallFailureReason } }
 function Stage-Git              {
     if (-not (Install-Git)) {
         if ($script:GitInstallFailureReason) { throw $script:GitInstallFailureReason }
