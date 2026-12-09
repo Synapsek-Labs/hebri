@@ -82,6 +82,8 @@ export interface TourHost {
   onWaiting?: (step: TourStep) => void
   /** Where the app is right now, so the tour can put it back when it ends. */
   currentRoute?: () => string
+  /** A curated tour resumed after a question returns to its original starting page. */
+  returnRoute?: string
   /** Go to a route path. */
   navigate?: (to: string) => void
   /** Reveal a desktop pane by name. */
@@ -437,7 +439,7 @@ export function runTourEngine(
     // A tour that navigates must hand the app back. Captured before the first
     // step moves anywhere, and restored on EVERY exit — Esc, the ✕, an overlay
     // click, and the last step all funnel through onDestroyed.
-    const origin = steps.some(step => step.navigate) ? host?.currentRoute?.() : undefined
+    const origin = steps.some(step => step.navigate) ? host?.returnRoute ?? host?.currentRoute?.() : undefined
 
     const finish = () => {
       if (holder.driver !== instance) {
