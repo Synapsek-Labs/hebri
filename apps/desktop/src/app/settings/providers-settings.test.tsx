@@ -14,7 +14,8 @@ const startManualProviderOAuth = vi.fn()
 const startManualLocalEndpoint = vi.fn()
 const onboarding = atom({ manual: false })
 
-vi.mock('@/store/profile', () => ({
+vi.mock('@/store/profile', async importOriginal => ({
+  ...await importOriginal<typeof import('@/store/profile')>(),
   $activeGatewayProfile: atom('alpha'),
   $profiles: atom([]),
   refreshProfiles: async () => {},
@@ -110,7 +111,7 @@ describe('ProvidersSettings', () => {
       window.location.hash = '#/settings?tab=providers'
       listOAuthProviders.mockResolvedValue({ providers })
       const mounted = await renderProvidersSettings()
-      const row = await screen.findByRole('button', { name: /Synapsek Labs/ })
+      const row = await screen.findByRole('button', { name: /Get started with Synapsek/ })
       fireEvent.click(screen.getByRole('button', { name: 'Other providers' }))
       expect(screen.queryByText('Nous Portal')).toBeNull()
       fireEvent.click(row)

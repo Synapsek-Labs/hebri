@@ -369,7 +369,7 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
     setSaving(`env:${platform.id}`)
 
     try {
-      const result = await updateMessagingPlatform(platform.id, { env }, scopeProfile)
+      const result = await updateMessagingPlatform(platform.id, { env, enabled: platform.enabled }, scopeProfile)
       setEdits(current => ({ ...current, [platform.id]: {} }))
       await refreshPlatforms()
       settleAfterUpdate(result.hot_served)
@@ -779,7 +779,7 @@ function PlatformDetail({
         </section>
       )}
 
-      {platform.id === 'telegram' && (
+      {platform.id === 'telegram' && platform.telegram_setup?.qr_available === true && (
         <section>
           <SectionTitle>{m.telegramQr.quickSetup}</SectionTitle>
           <div className="mt-3">
@@ -790,6 +790,9 @@ function PlatformDetail({
 
       <section>
         <SectionTitle>{m.getCredentials}</SectionTitle>
+        {platform.id === 'telegram' && platform.telegram_setup?.qr_available !== true && (
+          <p className="mt-2 text-sm text-(--ui-text-secondary)">{m.telegramQr.manualSetupHelp}</p>
+        )}
         <p className="mt-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)">
           {introCopy(platform, m)}
         </p>
@@ -940,8 +943,7 @@ const PLATFORM_INTRO: Record<string, string> = {
   matrix: 'Sign in to your homeserver with the bot account, then copy the access token, user ID, and homeserver URL.',
   signal:
     'Run a signal-cli REST bridge somewhere reachable, then point Hebri at the URL and the registered phone number.',
-  whatsapp:
-    'Start the WhatsApp bridge that ships with Hebri, scan the QR code on first run, then enable the platform.',
+  whatsapp: 'Start the WhatsApp bridge that ships with Hebri, scan the QR code on first run, then enable the platform.',
   bluebubbles:
     'Run BlueBubbles Server on a Mac with iMessage, expose its API, then point Hebri at the URL with the server password.',
   homeassistant:

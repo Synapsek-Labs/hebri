@@ -111,7 +111,7 @@ def _telegram_allowlist_nudge() -> None:
     from hermes_cli.setup import get_env_value, print_info, prompt, prompt_yes_no
     if get_env_value("TELEGRAM_ALLOWED_USERS"):
         return
-    print_info("⚠️  Telegram has no user allowlist - anyone can use your bot!")
+    print_info("Telegram has no user allowlist. Review pairing and access settings before enabling the bot.")
     if prompt_yes_no("Add allowed users now?", True):
         print_info("   To find your Telegram user ID: message @userinfobot")
         allowed_users = prompt("Allowed user IDs (comma-separated)")
@@ -122,10 +122,14 @@ def _telegram_allowlist_nudge() -> None:
 def _obtain_telegram_token():
     """Return (token, setup_result); auto flow first when chosen, else manual paste."""
     from hermes_cli.setup import _info, print_error, prompt
+    from hermes_cli.telegram_managed_bot import telegram_onboarding_url
+    if not telegram_onboarding_url():
+        _info("Create your Telegram bot with @BotFather. QR setup is not configured here.")
+        return _prompt_telegram_bot_token(), None
     _info("How would you like to create your Telegram bot?", None,
-          "  [1] Automatic (recommended)",
+          "  [1] Automatic (external service)",
           "      Scan a QR code → confirm in Telegram → done.",
-          "      No token copy-paste needed.", None,
+          "      The configured service handles your bot credential.", None,
           "  [2] Manual",
           "      Create a bot via @BotFather yourself and paste the token.", None)
     token = setup_result = None

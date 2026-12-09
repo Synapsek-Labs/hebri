@@ -10,6 +10,7 @@ import contextlib
 import json
 import os
 import time
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -82,12 +83,32 @@ def _age_path(path: Path) -> Path:
 
 
 def _atomic_write(path: Path, data: bytes) -> Path:
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data)
-    _secure(tmp, 0o600)
-    os.replace(tmp, path)
-    _secure(path, 0o600)
-    return path
+    fd, temporary = tempfile.mkstemp(prefix=".unbroker-", dir=path.parent)
+    tmp = Path(temporary)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+        os.replace(tmp, path)
+        _secure(path, 0o600)
+        return path
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def write_sensitive_text(path: Path, text: str) -> Path:
+    """Encrypt drafts before any bytes reach disk when encryption is configured."""
+    setting = crypto.encryption_setting()
+    if setting not in {"none", "age"}:
+        raise RuntimeError("Unknown encryption setting; refusing to write private data")
+    data = text.encode("utf-8")
+    target = path
+    if setting == "age":
+        if not crypto.age_available():
+            raise RuntimeError("Encryption configured but age is unavailable; refusing plaintext")
+        data = crypto.encrypt(data)
+        target = _age_path(path)
+    ensure_dir(path.parent)
+    return _atomic_write(target, data)
 
 
 def write_json(path: Path, obj: Any) -> Path:

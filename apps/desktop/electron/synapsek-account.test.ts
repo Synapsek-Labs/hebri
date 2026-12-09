@@ -12,6 +12,7 @@ import {
   type AccountStorage,
   loadAccount,
   parseAccountConfig,
+  parseAccountSnapshot,
   saveAccount,
   SynapsekAccount,
   synapsekBrowserLogin
@@ -25,6 +26,35 @@ afterEach(() => {
 })
 const user = '11111111-1111-4111-8111-111111111111'
 const client = '33333333-3333-4333-8333-333333333333'
+const paymentSnapshot = () => ({
+  version: 1, userId: user, email: 'qa@example.com',
+  billing: { plan: 'base', sku: 'plus', status: 'active', accessSource: 'stripe', includedMonthlyCredits: 0, personalPricingRevision: 'personal_20261121' },
+  usage: { period: '2026-11', remainingIncludedCredits: 2148, reservedIncludedCredits: 0, purchasedAvailableCredits: 0, monthTokens: 0, debtCredits: 0,
+    modelSpend: { availableUsd: 5.728, basis: 'paid_period' } }
+})
+it('preserves authoritative money separately from legacy credit projection', () => {
+  const parsed = parseAccountSnapshot(paymentSnapshot())
+  expect(parsed.usage?.modelSpend).toEqual({ availableUsd: 5.728, basis: 'paid_period' })
+  expect(parsed.billing.personalPricingRevision).toBe('personal_20261121')
+  expect(parsed.usage?.remainingIncludedCredits).toBe(2148)
+})
+it.each([NaN, Infinity, -1, '5.728', null])('rejects invalid money balance %s', value => {
+  const input = paymentSnapshot()
+  Object.assign(input.usage.modelSpend, { availableUsd: value })
+  expect(() => parseAccountSnapshot(input)).toThrow('invalid_account_response')
+})
+it('does not invent money from legacy credits when the money field is absent', () => {
+  const input = paymentSnapshot()
+  Reflect.deleteProperty(input.usage, 'modelSpend')
+  expect(parseAccountSnapshot(input).usage?.modelSpend).toBeUndefined()
+})
+it('preserves purchase history when the separate wallet is exhausted', () => {
+  const input = paymentSnapshot()
+  Object.assign(input.usage, { hasPurchasedCredits: true, purchasedAvailableCredits: 0 })
+  expect(parseAccountSnapshot(input).usage?.hasPurchasedCredits).toBe(true)
+  Object.assign(input.usage, { hasPurchasedCredits: 'yes' })
+  expect(() => parseAccountSnapshot(input)).toThrow('invalid_account_response')
+})
 const origin = 'https://synapsek.example'
 
 it('opens billing and credit management only at the configured Synapsek origin without credentials', async () => {
@@ -95,6 +125,53 @@ function fileStore() {
 }
 
 describe('Synapsek native account', () => {
+  it('revalidates inference consent and the pinned runtime owner before every model request', async () => {
+    const { storage } = fileStore()
+    saveAccount(saved, storage)
+    let enabled = true
+    const account = new SynapsekAccount(origin, storage, async () => {}, async url => {
+      if (url.endsWith('action=config')) return config
+      if (url === config.tokenUrl) return { token_type: 'Bearer', access_token: 'test-access', refresh_token: 'rotated', expires_in: 3600 }
+      return { ...snapshot(), managedInferenceEnabled: enabled }
+    })
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ choices: [] }))
+    try {
+      await expect(account.managedRequest('completion', {}, 'fixture', client)).rejects.toThrow('restart_after_account_switch')
+      expect(request).not.toHaveBeenCalled()
+      await account.managedRequest('completion', {}, 'fixture', user)
+      expect(request).toHaveBeenCalledOnce()
+      enabled = false
+      await expect(account.managedRequest('completion', {}, 'fixture', user)).rejects.toThrow('inference_not_enabled')
+      expect(request).toHaveBeenCalledOnce()
+    } finally { request.mockRestore() }
+  })
+  it('can revoke the account while a managed generation is still waiting for its response', async () => {
+    const { storage } = fileStore()
+    saveAccount(saved, storage)
+    const account = new SynapsekAccount(origin, storage, async () => {}, async url => {
+      if (url.endsWith('action=config')) return config
+      if (url === config.tokenUrl) return { token_type: 'Bearer', access_token: 'test-access', refresh_token: 'rotated', expires_in: 3600 }
+      if (url.endsWith('action=revoke')) return { revoked: true, refreshRevoked: true }
+      return { ...snapshot(), managedInferenceEnabled: true }
+    })
+    let release!: (value: Response) => void, started!: () => void
+    const accepted = new Promise<void>(r => { started = r })
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      started(); return new Promise<Response>(r => { release = r })
+    })
+    const pending = account.managedRequest('completion', { stream: false }, 'test-request', user)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      await accepted
+      const result = await Promise.race([account.signOut(user), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('account lock held during generation')), 1000)
+      })])
+      expect(result).toMatchObject({ state: 'signed_out' })
+      expect(loadAccount(storage)).toBeNull()
+    } finally {
+      clearTimeout(timer); release(Response.json({ choices: [] })); await pending; request.mockRestore()
+    }
+  })
   it('keeps explicit local recovery available after the configured portal changes', async () => {
     const { storage } = fileStore()
     saveAccount({ ...saved, appOrigin: 'https://previous.example' }, storage)

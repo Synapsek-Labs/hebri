@@ -2491,6 +2491,7 @@ export interface Translations {
     restartAgain: string
     openLogs: string
     telegramQr: {
+      manualSetupHelp: string
       title: string
       subtitle: string
       quickSetup: string
@@ -4112,6 +4113,7 @@ export interface Translations {
       thoughtBriefly: string
       thoughtFor: (duration: string) => string
       turnDuration: (duration: string) => string
+      turnFinishedAt: (time: string) => string
       today: (time: string) => string
       yesterday: (time: string) => string
       copy: string
@@ -4210,6 +4212,14 @@ export interface Translations {
       attachingFile: string
     }
     approval: {
+      actionTitle: string
+      scriptTitle: string
+      scriptReason: string
+      unknownReason: string
+      safetyWarning: string
+      onceExplanation: string
+      technicalDetails: string
+      otherOptions: string
       gatewayDisconnected: string
       sendFailed: string
       reconnect: string
@@ -4321,6 +4331,7 @@ export interface Translations {
       /** Over-budget / rejected memory write title — not "Saved to memory". */
       resultUnavailable: string
       resultInterrupted: string
+      resultInterruptedRecovery: string
       memoryWriteNoted: string
       actions: {
         read: string

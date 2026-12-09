@@ -51,6 +51,7 @@ stubThreadEnvironment()
 
 afterEach(() => {
   cleanup()
+  $displayTimestamps.set(true)
   requestFreshSession.mockClear()
   startManualProviderOAuth.mockClear()
   requestModelMenuToggle.mockReset().mockReturnValue(true)
@@ -455,6 +456,27 @@ describe('expired OAuth grant recovery', () => {
 })
 
 describe('message timeline timestamps', () => {
+  it('shows ordinary request time, work duration and finish time with detailed timestamps disabled', async () => {
+    $displayTimestamps.set(false)
+    const original = assistantMessage()
+
+    const assistant = {
+      ...original,
+      metadata: { ...original.metadata, custom: { ...original.metadata.custom, durationS: 1220 } }
+    } as ThreadMessage
+
+    const { container } = render(<Harness assistant={assistant} />)
+    await screen.findByText('done')
+    expect(screen.getByText('Worked for 20m 20s')).toBeTruthy()
+    const clocks = container.querySelectorAll('[data-slot="message-time"]')
+    expect(clocks).toHaveLength(2)
+    expect(clocks[0].getAttribute('datetime')).toBe(createdAt.toISOString())
+    expect(clocks[1].getAttribute('datetime')).toBe(new Date(completedAt * 1000).toISOString())
+    expect(clocks[1].textContent).toContain('Ended')
+    expect(container.querySelector('[data-slot="timeline-timestamp"]')).toBeNull()
+    $displayTimestamps.set(true)
+  })
+
   it('always renders precise user and assistant lifecycle times', async () => {
     const { container } = render(<Harness />)
 

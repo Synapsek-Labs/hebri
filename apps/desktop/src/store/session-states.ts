@@ -32,6 +32,7 @@ import {
 } from '@/components/pane-shell/tree/store'
 import { resolveRememberedActivePane, workspaceScopeKey } from '@/components/pane-shell/workspace-scope'
 import type { WorkspaceMode } from '@/contrib/types'
+import { dropHelpForProfile, migrateHelpForProfile } from '@/lib/help-storage'
 import { stableArray } from '@/lib/stable-array'
 import { readJson, writeJson } from '@/lib/storage'
 import type { SessionInfo } from '@/types/hermes'
@@ -2120,6 +2121,7 @@ export function dropTilesForProfile(
   }
 
   const name = normalizeProfileKey(profile)
+  dropHelpForProfile(name, route)
   dropPreviewArtifactsForProfile(name, route)
   dropStatusDrawersForProfile(name, route)
   // Route fields go through the SAME canonicalization as `name` below — a
@@ -2263,6 +2265,7 @@ export function migrateTilesForProfile(oldProfile: string, newProfile: string): 
   }
 
   persistTiles()
+  migrateHelpForProfile(from, to)
   migrateTranscriptTailsForProfile(from, to)
   migrateRememberedNavigationForProfile(from, to)
   migrateSessionOwnerHintsForProfile(from, to)

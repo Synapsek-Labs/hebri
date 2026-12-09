@@ -17,6 +17,7 @@ export const itChatErrors = {
       thoughtBriefly: 'Ragionamento breve',
       thoughtFor: duration => `Ha ragionato per ${duration}`,
       turnDuration: duration => `Questo turno ha richiesto ${duration}`,
+      turnFinishedAt: time => `Terminato: ${time}`,
       today: time => `Oggi, ${time}`,
       yesterday: time => `Ieri, ${time}`,
       moreActions: 'Altre azioni',

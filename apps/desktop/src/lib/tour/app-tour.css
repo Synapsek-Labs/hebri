@@ -90,6 +90,65 @@
   margin-left: 0.25rem;
 }
 
+.driver-popover.lab-guided-step {
+  width: min(23rem, calc(100vw - 1.5rem));
+  min-width: 0;
+  max-width: none;
+  padding: 1rem;
+  background: var(--ui-bg-elevated);
+  box-shadow: 0 8px 30px rgb(0 0 0 / 20%);
+}
+
+.lab-guided-step .driver-popover-title {
+  padding-inline-end: 1.4rem;
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.lab-guided-step .driver-popover-description {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.lab-guided-step .driver-popover-footer,
+.lab-guided-step .driver-popover-navigation-btns {
+  flex-wrap: wrap;
+  row-gap: 0.35rem;
+}
+
+.lab-guided-step .driver-popover-footer-btn {
+  min-height: 2rem;
+  padding-inline: 0.625rem;
+}
+
+.lab-guided-step .driver-popover-next-btn {
+  background: var(--dt-primary);
+  color: var(--dt-primary-foreground);
+}
+
+.lab-guided-step button:focus-visible {
+  outline: 2px solid var(--dt-ring);
+  outline-offset: 2px;
+}
+
+/* Give a dark search field or skill row a visible edge inside the spotlight. */
+.driver-active:has(.lab-guided-step) .driver-active-element:not(#driver-dummy-element) {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+
+.lab-guide-status {
+  z-index: 1000000001;
+}
+
+.driver-active .lab-guide-status button {
+  pointer-events: auto;
+}
+
+.driver-active:has(.lab-guide-status) .lab-guided-step {
+  visibility: hidden;
+}
+
 /* The arrow is a CSS border triangle, so it can't share the body's
    backdrop-blur — paint it with the opaque token underneath the glass instead.
    Each variant colors exactly one edge; the rest stay transparent. */
@@ -207,7 +266,7 @@
 @media (prefers-reduced-motion: reduce) {
   .driver-popover.tour-pop-in,
   .driver-popover.tour-pop-next {
-    animation: none;
+    animation: none !important;
   }
 }
 

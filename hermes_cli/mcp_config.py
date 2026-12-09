@@ -741,9 +741,13 @@ def cmd_mcp_list(args=None):
             transport = cfg["command"]
             cmd_args = cfg.get("args", [])
             if isinstance(cmd_args, list) and cmd_args:
-                transport = f"{transport} {' '.join(str(a) for a in cmd_args[:2])}"
+                # Arguments may contain opaque credentials with no recognizable
+                # prefix. Listing connections never needs to disclose them.
+                transport = f"{transport} [arguments hidden]"
         else:
             transport = "?"
+        from agent.redact import redact_sensitive_text
+        transport = redact_sensitive_text(str(transport), force=True, redact_url_credentials=True)
         if len(transport) > 28:
             transport = transport[:25] + "..."
 

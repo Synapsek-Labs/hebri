@@ -2,17 +2,19 @@ import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 
 import { setupCopy } from '@/components/onboarding/setup-copy'
+import { welcomeCopy } from '@/components/onboarding/welcome-copy'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { $activeConnectionId } from '@/store/connections'
 import { setMainModelAssignment } from '@/store/model-assignment'
-import { captureOnboardingScope } from '@/store/onboarding-scope'
+import { captureOnboardingScope, type OnboardingScope } from '@/store/onboarding-scope'
 import { $settingsScopeProfile } from '@/store/settings-scope'
 
 import type { SynapsekAccountView } from '../../../../electron/synapsek-account-types'
 
 import { billingCopy } from './billing-copy'
 import { accountCopy } from './synapsek-account-copy'
+import { costCopy } from './synapsek-cost-copy'
 import { developerCopy } from './synapsek-developer-copy'
 import { synapsekStartCopy } from './synapsek-start-copy'
 import { usageCopy } from './synapsek-usage-copy'
@@ -37,28 +39,49 @@ const messages: Record<string, string> = {
 }
 
 export function SynapsekAccountSettings({
-  onMainModelChanged
+  onMainModelChanged,
+  onboarding
 }: {
   onMainModelChanged?: (provider: string, model: string) => void
+  onboarding?: { scope: OnboardingScope; onReady: (stillWanted: () => boolean) => Promise<void> }
 }) {
-  const profile = useStore($settingsScopeProfile)
-  const connectionId = useStore($activeConnectionId)
+  const settingsProfile = useStore($settingsScopeProfile)
+  const activeConnectionId = useStore($activeConnectionId)
+  const profile = onboarding ? onboarding.scope.profile : settingsProfile
+  const connectionId = onboarding ? onboarding.scope.connectionId : activeConnectionId
   const scopeKey = `${connectionId}:${profile}`
   const currentScope = useRef(scopeKey)
+  const lifetime = useRef({ active: true }).current
   currentScope.current = scopeKey
   const [readyScope, setReadyScope] = useState<string | null>(null)
   const { locale } = useI18n()
   const copy = accountCopy[locale]
   const start = synapsekStartCopy[locale]
   const setup = setupCopy[locale]
+  const welcome = welcomeCopy[locale]
   const usageText = usageCopy[locale]
   const billingText = billingCopy[locale]
   const developerText = developerCopy[locale]
   const [view, setView] = useState<SynapsekAccountView>({ state: 'signed_out' })
+  const cost = locale === 'it' ? costCopy.it : costCopy.en
+
+  const purchased = Boolean(
+    view.account?.usage?.hasPurchasedCredits ||
+    view.account?.usage?.purchasedAvailableCredits ||
+    view.account?.usage?.debtCredits
+  )
+
   const [available, setAvailable] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const bridge = window.hermesDesktop?.synapsekAccount
+  useEffect(() => {
+    lifetime.active = true
+
+    return () => {
+      lifetime.active = false
+    }
+  }, [lifetime])
   useEffect(() => {
     let alive = true
 
@@ -91,8 +114,19 @@ export function SynapsekAccountSettings({
     }
   }, [bridge])
 
-  if (!bridge || !available) {
+  if (!bridge) {
     return null
+  }
+
+  if (!available) {
+    return (
+      <section aria-busy="true" aria-label={copy.title} className="space-y-4 p-6">
+        <h2 className="font-semibold">{copy.title}</h2>
+        <p className="text-sm text-muted-foreground" role="status">
+          {copy.working}
+        </p>
+      </section>
+    )
   }
 
   async function selectSynapsek() {
@@ -100,9 +134,15 @@ export function SynapsekAccountSettings({
     const owner = scopeKey
     await setMainModelAssignment({ provider: 'synapsek', model: 'synapsek-auto' }, scope)
 
-    if (currentScope.current === owner) {
+    const stillWanted = () => lifetime.active && currentScope.current === owner
+
+    if (stillWanted()) {
       onMainModelChanged?.('synapsek', 'synapsek-auto')
-      setReadyScope(owner)
+      await onboarding?.onReady(stillWanted)
+
+      if (stillWanted()) {
+        setReadyScope(owner)
+      }
     }
   }
 
@@ -128,10 +168,13 @@ export function SynapsekAccountSettings({
 
     try {
       const expectedUserId = view.account?.userId || view.recoveryUserId
+
       if (operation === 'signOut' && !expectedUserId) {
         setError('account_mismatch')
+
         return
       }
+
       const result =
         operation === 'signOut' || operation === 'forgetLocal'
           ? await bridge!(operation, { expectedUserId: expectedUserId || null })
@@ -152,8 +195,61 @@ export function SynapsekAccountSettings({
     }
   }
 
+  if (onboarding) {
+    return (
+      <section aria-label={copy.title} className="space-y-4" data-tour="synapsek-account">
+        <p className="text-sm text-muted-foreground">{welcome.browser}</p>
+        {view.state === 'signed_in' ? (
+          <>
+            <p className="break-all text-sm">{view.account?.email}</p>
+            {view.account?.managedInferenceEnabled ? (
+              <Button disabled={busy} onClick={() => void activateAccount()}>
+                {busy ? copy.working : welcome.start}
+              </Button>
+            ) : (
+              <>
+                <p className="text-sm text-muted-foreground">{billingText.disabled}</p>
+                <Button disabled={busy} onClick={() => void run('openBilling')}>
+                  {billingText.manage}
+                </Button>
+              </>
+            )}
+          </>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || error === 'not_available'} onClick={() => void run('signIn')}>
+              {busy ? copy.working : copy.signIn}
+            </Button>
+            <Button disabled={busy} onClick={() => void run('openSignup')} variant="outline">
+              {start.create}
+            </Button>
+          </div>
+        )}
+        {error && (
+          <p className="text-sm text-destructive" role="alert">
+            {error === 'model_selection_failed'
+              ? setup.failed
+              : locale === 'en'
+                ? messages[error] || copy.error
+                : copy.error}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={busy} onClick={() => void run('status')} variant="outline">
+            {copy.refresh}
+          </Button>
+          {(view.account?.userId || view.recoveryUserId) && (
+            <Button disabled={busy} onClick={() => void run('signOut')} variant="text">
+              {copy.signOut}
+            </Button>
+          )}
+        </div>
+      </section>
+    )
+  }
+
   return (
-    <section aria-label={copy.title} className="space-y-6">
+    <section aria-label={copy.title} className="space-y-6" data-tour="synapsek-account">
       <h2 className="font-semibold">{copy.title}</h2>
       <p className="text-sm text-muted-foreground">{copy.introduction}</p>
       {view.state !== 'signed_in' && (
@@ -191,14 +287,6 @@ export function SynapsekAccountSettings({
               </dd>
               <dd className="text-sm text-muted-foreground">{view.account.billing.status}</dd>
             </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">{copy.credits}</dt>
-              <dd className="mt-1 text-2xl font-semibold">
-                {view.account.developerAccess
-                  ? developerText.quota
-                  : view.account.billing.includedMonthlyCredits.toLocaleString(locale)}
-              </dd>
-            </div>
           </dl>
           {!view.account.developerAccess &&
             view.account.billing.accessSource === 'admin' &&
@@ -208,26 +296,35 @@ export function SynapsekAccountSettings({
         </div>
       )}
       {view.account?.usage && (
+        <div className="space-y-3">
+          <dl>
+            <dt className="text-sm text-muted-foreground">{cost.tokens}</dt>
+            <dd className="mt-1 text-2xl font-semibold" role="status">
+              {view.account.usage.monthTokens.toLocaleString(locale)}
+            </dd>
+          </dl>
+        </div>
+      )}
+      {purchased && view.account?.usage && (
         <dl className="grid gap-5 text-sm sm:grid-cols-2">
           {(
             [
-              ['remaining', 'remainingIncludedCredits'],
-              ['held', 'reservedIncludedCredits'],
               ['purchased', 'purchasedAvailableCredits'],
-              ['tokens', 'monthTokens'],
               ['debt', 'debtCredits']
             ] as const
-          ).map(([label, key]) => (
-            <div key={key}>
-              <dt className="text-muted-foreground">{usageText[label]}</dt>
-              <dd className="mt-1 text-xl font-semibold">{view.account!.usage![key].toLocaleString(locale)}</dd>
-            </div>
-          ))}
+          )
+            .filter(([, key]) => key !== 'debtCredits' || view.account!.usage!.debtCredits > 0)
+            .map(([label, key]) => (
+              <div key={key}>
+                <dt className="text-muted-foreground">{label === 'purchased' ? cost.remaining : usageText[label]}</dt>
+                <dd className="mt-1 text-xl font-semibold">{view.account!.usage![key].toLocaleString(locale)}</dd>
+              </div>
+            ))}
         </dl>
       )}
       {view.account && !view.account.usage && (
         <p className="text-sm text-muted-foreground" role="status">
-          {billingText.unavailable}
+          {cost.unavailable}
         </p>
       )}
       {view.account && (
@@ -235,7 +332,7 @@ export function SynapsekAccountSettings({
           {view.account.managedInferenceEnabled
             ? view.account.developerAccess
               ? developerText.usage
-              : usageText.enabled
+              : cost.enabled
             : billingText.disabled}
         </p>
       )}
@@ -244,10 +341,10 @@ export function SynapsekAccountSettings({
           {billingText.manage}
         </Button>
         <Button disabled={busy} onClick={() => void run('openCredits')} variant="outline">
-          {billingText.buy}
+          {cost.buy}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">{billingText.website}</p>
+      <p className="text-sm text-muted-foreground">{cost.website}</p>
       {error && (
         <p className="text-sm text-destructive" role="alert">
           {error === 'model_selection_failed'

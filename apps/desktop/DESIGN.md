@@ -79,6 +79,16 @@ replace the foreground transcript or steal focus.
 
 ## Surfaces & elevation
 
+Simple mode's fresh-chat home uses a compact heading and localized task starters
+instead of the oversized wordmark. Starters use the existing scoped composer
+insert bus, append an editable draft, and never submit, change tools or request
+a model. The existing fresh-draft visibility gate owns when this home appears;
+opening an existing conversation must not show it over the transcript.
+On a fresh Simple-mode draft, the welcome and docked composer share a flowing
+center group. The editor keeps its portal host and component identity; starting
+a conversation restores bottom docking. Short windows scroll the group instead
+of clipping controls. A separately floating composer keeps its own position.
+
 Floating panels (base `Dialog`, route overlays, boot/install/update surfaces,
 model-picker, onboarding, prompt overlays, notifications) use:
 
@@ -300,6 +310,12 @@ and the right-sidebar toggle sit on the right; haptics remain in settings.
 In Simple interface mode only sidebar, settings and the layout editor render,
 and the reserved cluster width shrinks with them (`TITLEBAR_FIXED_TOOLS` is the
 one table both the buttons and the width reservation read).
+The chat sidebar exposes the same Simple / Advanced control as Appearance >
+General, so changing interface mode does not require finding the layout editor.
+Saved results and scheduled jobs remain reachable in either mode. This is a
+presentation preference: switching it must not change the chosen model, approval
+policy, system prompt or tool schemas, or send an extra model request. Existing
+prompt caching and deferred capability loading remain runtime responsibilities.
 Holding Cmd (Ctrl off macOS) reveals small slot numbers over the target strip's
 status dots after 400ms, without changing tab widths. Hints follow the same
 binding and hovered/focused-zone resolver as the number shortcuts.
@@ -553,3 +569,23 @@ The detailed state contract lives in the scoped
 - [ ] `cursor-pointer`, focus ring, and `Esc`-to-close behave?
 - [ ] Touched a primitive, token, or variant? Its named-contract entry in this
       file is updated in the same change.
+
+## Provider welcome
+
+Chat requests always show their local date/time. Final replies show elapsed turn
+time and when they ended, outside hover-only controls. This is elapsed wall time
+(including tool execution and approval waits), not CPU time. Detailed per-tool
+timestamps still use `display.timestamps`. Saved timings are display metadata;
+older history without timings stays unknown instead of estimating from message gaps.
+
+After installation, an unconfigured runtime opens two choices: Use Synapsek
+or Use my own provider. Synapsek uses the existing native account bridge inline,
+then an explicit Start chatting action selects the managed provider for the
+captured Bit only after server authorization. Sign-in alone never changes a
+model. Own-provider setup retains API keys, OAuth and local model options.
+Set up later defers the prompt for this window only; each new launch verifies
+runtime readiness again. Existing working providers are not replaced.
+The process-local Synapsek bridge token does not count as a user's provider
+choice: it must not auto-select Synapsek on an unsigned-in installation.
+The modal traps keyboard focus and scrolls within a narrow window; generic
+missing-provider CLI errors are replaced by the connection choices.
