@@ -13,11 +13,18 @@ import { tutorials } from './tutorial-library'
 
 type HelpTutorial = (typeof tutorials)[number]
 
+export interface WalkthroughPosition {
+  tutorialId: string
+  stepIndex: number
+}
+
 interface GuideControls {
   enabled: boolean
   active: boolean
   error: string
   waiting: string
+  pausedStep?: WalkthroughPosition
+  leaveStep: () => void
   dismiss: () => void
   start: (id: string) => void
   progress: (id: string) => number
@@ -28,6 +35,7 @@ const TutorialContext = createContext<GuideControls>({
   enabled: false,
   error: '',
   waiting: '',
+  leaveStep: () => {},
   dismiss: () => {},
   progress: () => 0,
   start: () => {}
@@ -46,26 +54,31 @@ function lastStep(scope: string, tutorial: HelpTutorial) {
 }
 
 export function TutorialProvider({ children }: { children: ReactNode }) {
-  const { guided, scope } = useHelpState()
+  const { guided, scope, guideOpen } = useHelpState()
   const navigate = useNavigate()
   const location = useLocation()
   const [active, setActive] = useState(false)
   const [error, setError] = useState('')
   const [waiting, setWaiting] = useState('')
+  const [paused, setPaused] = useState<(WalkthroughPosition & { route: string; origin: string; scope: string })>()
   const generation = useRef(Symbol())
   const stopOwned = useRef<null | (() => void)>(null)
   const currentRoute = useRef(location.pathname + location.search + location.hash)
   const pendingRoute = useRef<string | null>(null)
+  const route = location.pathname + location.search + location.hash
+  const pausedStep = guided && paused?.scope === scope && paused.route === route ? paused : undefined
 
   useLayoutEffect(() => {
-    currentRoute.current = location.pathname + location.search + location.hash
+    currentRoute.current = route
     pendingRoute.current = null
-  }, [location.pathname, location.search, location.hash])
+    setPaused(previous => previous?.route === route ? previous : undefined)
+  }, [route])
 
   useLayoutEffect(() => {
     setActive(false)
     setError('')
     setWaiting('')
+    setPaused(undefined)
 
     return () => {
       // Fence both a pending lazy import and a running tour. A scope switch
@@ -108,14 +121,17 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
       }
 
       const key = progressKey(scope, tutorial.id)
-      const startRoute = currentRoute.current
+      const resumed = pausedStep?.tutorialId === id ? pausedStep : undefined
+      const startRoute = resumed?.origin ?? currentRoute.current
+      let askingAboutStep = false
+      setPaused(undefined)
 
       const steps =
         tutorial.id === 'first-chat' && routeSessionId(startRoute)
           ? tutorial.steps.map(step => ({ ...step, navigate: startRoute }))
           : tutorial.steps
 
-      const action = { kind: 'start' as const, startAt: lastStep(scope, tutorial), steps }
+      const action = { kind: 'start' as const, startAt: resumed?.stepIndex ?? lastStep(scope, tutorial), steps }
 
       const running = tour.runTour(action, 'app', {
         controls: {
@@ -155,6 +171,18 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
             }
 
             const skip = popover.footerButtons.ownerDocument.createElement('button')
+            const ask = popover.footerButtons.ownerDocument.createElement('button')
+            ask.type = 'button'
+            ask.textContent = 'Ask about this step'
+            ask.className = 'driver-popover-footer-btn'
+            ask.onclick = () => {
+              const stepIndex = driver.getActiveIndex()
+              if (!stillCurrent() || stepIndex === undefined) {return}
+              askingAboutStep = true
+              setPaused({ tutorialId: id, stepIndex, route: currentRoute.current, origin: startRoute, scope })
+              driver.destroy()
+              guideOpen.set(true)
+            }
 
             skip.type = 'button'
             skip.textContent = 'Skip'
@@ -170,13 +198,14 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
               driver.destroy()
             }
 
-            popover.footerButtons.prepend(skip)
+            popover.footerButtons.prepend(ask, skip)
           }
         },
         host: {
           currentRoute: () => currentRoute.current,
+          returnRoute: startRoute,
           navigate: to => {
-            if (!stillCurrent()) {
+            if (!stillCurrent() || askingAboutStep) {
               return
             }
 
@@ -238,7 +267,7 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
             setActive(false)
             setWaiting('')
             requestAnimationFrame(() => {
-              if (stillCurrent() && document.activeElement === document.body) {
+              if (!askingAboutStep && stillCurrent() && document.activeElement === document.body) {
                 const returnTo =
                   trigger?.isConnected && trigger !== document.body
                     ? trigger
@@ -285,6 +314,8 @@ export function TutorialProvider({ children }: { children: ReactNode }) {
         enabled: guided,
         error,
         waiting,
+        pausedStep: pausedStep && { tutorialId: pausedStep.tutorialId, stepIndex: pausedStep.stepIndex },
+        leaveStep: () => setPaused(undefined),
         dismiss: () => {
           stopOwned.current?.()
           setError('')
