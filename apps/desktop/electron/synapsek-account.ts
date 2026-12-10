@@ -503,6 +503,9 @@ export class SynapsekAccount {
       throw new AccountError('credential_save_failed')
     }
     this.tokens = pending.tokens
+    // A successful refresh is not yet a verified account identity. If the
+    // subsequent snapshot fails/mismatches, no warm request may reuse it.
+    this.validatedIdentity = null
     this.pendingRotation = null
   }
   private async rotate(saved: SavedAccount, config: AccountConfig) {

@@ -125,6 +125,26 @@ function fileStore() {
 }
 
 describe('Synapsek native account', () => {
+  it('never treats an unverified rotated token as a warm authenticated identity', async () => {
+    const { storage } = fileStore()
+    saveAccount(saved, storage)
+    let mismatched = false
+    const json = vi.fn(async (url: string) => {
+      if (url.endsWith('action=config')) return config
+      if (url === config.tokenUrl) return { token_type: 'Bearer', access_token: 'fixture-access', refresh_token: 'fixture-rotated', expires_in: 3600 }
+      return { ...snapshot(mismatched ? client : user), managedInferenceEnabled: true }
+    })
+    const account = new SynapsekAccount(origin, storage, async () => {}, json)
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ choices: [] }))
+    try {
+      await account.managedRequest('completion', {}, 'first', user)
+      saveAccount({ ...loadAccount(storage)!, refreshToken: 'replacement-refresh' }, storage)
+      mismatched = true
+      await expect(account.managedRequest('completion', {}, 'second', user)).rejects.toThrow('account_mismatch')
+      await expect(account.managedRequest('completion', {}, 'third', user)).rejects.toThrow('account_mismatch')
+      expect(request).toHaveBeenCalledOnce()
+    } finally { request.mockRestore() }
+  })
   it('revalidates rotated credentials and rejects identity replacement before a warm request', async () => {
     const { storage } = fileStore()
     saveAccount(saved, storage)

@@ -53,7 +53,7 @@ Personal plans. Existing explicit developer grants remain a separate test featur
 
 ## Local evidence and limits
 
-- 70 focused desktop account/bridge/onboarding tests, including token replacement,
+- 71 focused desktop account/bridge/onboarding tests, including token replacement,
   owner pinning, server denial, concurrent sign-out, explicit activation and late
   account responses. TypeScript and desktop production build pass.
 - Two native Electron tests pass using this built Lab and disposable profiles:
