@@ -798,6 +798,10 @@ export const watchSessionTiles = paneMirror<SessionTile>({
   before: t => t.before,
   minWidth: '20rem',
   title: tileCaption,
+  workspaceScope: tile => ({
+    workspaceMode: tile.workspaceMode ?? 'sessions',
+    workspaceOwnerKey: tile.workspaceOwnerKey
+  }),
   // The tab's status dot — the SAME primitive the sidebar row renders, keyed by
   // the stored id, so a session's status/color can never disagree between the
   // two surfaces. Self-subscribing (live state + resolved color), so the strip

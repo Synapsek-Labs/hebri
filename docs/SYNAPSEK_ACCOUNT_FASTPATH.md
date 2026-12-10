@@ -88,6 +88,33 @@ Personal plans. Existing explicit developer grants remain a separate test featur
   unknown vulnerabilities. The separate backend's previously reported transitive
   advisories still need their own dependency review.
 
+### Bit-owned session tabs
+
+The tab strip now uses each session's persisted workspace and exact owner key.
+Selecting a Bit shows only its chats; normal Sessions remain separate. Other
+Bits' tabs stay saved, and background replies keep running. Switching does not
+increase the existing bounded warm-pane cache. Recent drafts remain available
+when switching back. Clicking a roster entry still opens its canonical Bit Chat;
+extra conversations are accessible from that Bit's own tabs.
+
+New-tab routing, keyboard tab navigation, close-current, close-others and close-all
+use the same visible workspace. Closing one Bit's tabs preserves the others.
+Missing owner routes stop with a warning instead of silently creating a chat in
+another profile. An empty Bit workspace offers a new-session button.
+
+- Final affected renderer/store/plugin suite: 1,151 passed and one skipped across
+  133 files, including same-name Bits on distinct connections, scope changes,
+  tab shortcuts, close actions, ownership persistence and the empty main area.
+- Native Windows Electron test passed with two disposable Bit profiles and real
+  session storage: multiple chats per Bit, draft preservation, actual new-tab
+  creation, a reply finishing while another Bit is selected, app restart and
+  close-all isolation. Its model provider is a deterministic local test server;
+  this is UI/routing evidence, not additional model-quality evidence.
+- Renderer build, Electron bundle/staging, TypeScript and changed-file lint pass.
+  The preceding b5dfb66 commit also passed every applicable PR build job on
+  attempt two after the independently checked Node-header extraction failure.
+  These tab changes still require their own exact-head CI and review.
+
 ### Real model qualification
 
 Seven phases passed through the current Hebri agent, account controller and

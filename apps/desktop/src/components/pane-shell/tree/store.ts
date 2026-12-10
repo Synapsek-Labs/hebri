@@ -18,6 +18,8 @@ import { notify } from '@/store/notifications'
 import { clearAllPaneSizeOverrides } from '@/store/panes'
 import { isBrowserWindow, isSecondaryWindow } from '@/store/windows'
 
+import { $workspaceMode, $workspaceOwnerKey, paneMatchesWorkspace } from '../workspace-scope'
+
 import {
   allPaneIds,
   type DropPosition,
@@ -553,7 +555,12 @@ export const hostsSessionDropTarget = (paneIds: readonly string[]): boolean =>
  *  files must NOT retarget them — those zones fall through to main rather
  *  than letting ⌘T dock a session into the file tree. */
 function focusedSessionGroup(): GroupNode | null {
-  return tabTargetGroup(group => group.panes.some(isSessionStripPane))
+  return tabTargetGroup(group => group.panes.some(id => isSessionStripPane(id) && paneInWorkspace(id)))
+}
+
+/** Also usable during adoption, before a new pane contribution registers. */
+function paneInWorkspace(id: string): boolean {
+  return paneMatchesWorkspace(registry.getArea('panes').find(pane => pane.id === id))
 }
 
 /** The pane a NEW session tab should dock beside (⌘T): the focused chat zone's
@@ -566,9 +573,12 @@ export function focusedSessionTabAnchor(): null | string {
     return null
   }
 
-  const active = group.active
+  const panes = group.panes.filter(paneInWorkspace)
+  const active = panes.includes(group.active) ? group.active : undefined
 
-  return active && isSessionStripPane(active) ? active : (group.panes.find(isSessionStripPane) ?? null)
+  return active && isSessionStripPane(active)
+    ? active
+    : (panes.find(isSessionStripPane) ?? (group.panes.includes('workspace') ? 'workspace' : null))
 }
 
 /** ⌘W: close the FOCUSED tile zone's active tab, unless it's the uncloseable
@@ -579,7 +589,8 @@ export function focusedSessionTabAnchor(): null | string {
  *  MAIN chat instead. Returns false when there's nothing to close, so ⌘W
  *  stays a no-op — it never closes the window. */
 export function closeFocusedSessionTab(): boolean {
-  const active = tabTargetGroup(group => group.panes.some(isMainStripPane))?.active
+  const group = tabTargetGroup(candidate => shownPanesInGroup(candidate).some(isMainStripPane))
+  const active = group && shownPanesInGroup(group).includes(group.active) ? group.active : undefined
 
   if (!active || isUncloseablePane(active)) {
     return false
@@ -634,7 +645,7 @@ export function closeFocusedToolTab(): boolean {
  *  the tab menu's Close-others / Close-to-the-right verbs (and their enablement). */
 function closeableTreeSiblings(paneId: string): { others: string[]; right: string[] } {
   const tree = $layoutTree.get()
-  const panes = (tree ? findGroupOfPane(tree, paneId) : null)?.panes ?? []
+  const panes = shownPanesInGroup((tree ? findGroupOfPane(tree, paneId) : null) ?? { panes: [] })
   const idx = panes.indexOf(paneId)
 
   return {
@@ -691,7 +702,7 @@ export function closeTreeTabsToRight(paneId: string): void {
 /** Close every closeable tab in `paneId`'s group (the uncloseable workspace stays). */
 export function closeAllTreeTabs(paneId: string): void {
   const tree = $layoutTree.get()
-  const panes = (tree ? findGroupOfPane(tree, paneId) : null)?.panes ?? []
+  const panes = shownPanesInGroup((tree ? findGroupOfPane(tree, paneId) : null) ?? { panes: [] })
 
   panes.filter(id => !isUncloseablePane(id) && !isHideOnlyPane(id)).forEach(closeTabPane)
 }
@@ -756,7 +767,7 @@ export function shownPanesInGroup(group: { panes: readonly string[] }): string[]
   return group.panes.filter(id => {
     const pane = paneFor(id)
 
-    if (!pane) {
+    if (!pane || !paneMatchesWorkspace(pane)) {
       return false
     }
 
@@ -784,7 +795,7 @@ export function shownPanesInGroup(group: { panes: readonly string[] }): string[]
  *  Registry-versioned because a freshly adopted session tile is in the tree
  *  before its contribution registers `placement: 'main'`. */
 export const $mainTileZoneCount = computed(
-  [$layoutTree, $hiddenTreePanes, $registryVersion],
+  [$layoutTree, $hiddenTreePanes, $registryVersion, $workspaceMode, $workspaceOwnerKey],
   (tree: LayoutNode | null) =>
     tree
       ? groupLeafIds(tree).filter(id =>
@@ -1919,7 +1930,11 @@ export function restoreTreePane(paneId: string) {
  *  hidden, its zone un-minimized, and holding its stack's active slot.
  *  True for every pane class — tool panels and hide-style panes alike. */
 export function isPaneVisible(paneId: string): boolean {
-  if ($dismissedPanes.get().has(paneId) || $hiddenTreePanes.get().has(paneId)) {
+  if (
+    $dismissedPanes.get().has(paneId) ||
+    $hiddenTreePanes.get().has(paneId) ||
+    !paneMatchesWorkspace(registry.getArea('panes').find(pane => pane.id === paneId))
+  ) {
     return false
   }
 
@@ -1937,7 +1952,10 @@ export function $paneVisible(paneId: string): ReadableAtom<boolean> {
   let cached = paneVisibleCache.get(paneId)
 
   if (!cached) {
-    cached = computed([$layoutTree, $dismissedPanes, $hiddenTreePanes], () => isPaneVisible(paneId))
+    cached = computed(
+      [$layoutTree, $dismissedPanes, $hiddenTreePanes, $workspaceMode, $workspaceOwnerKey, $registryVersion],
+      () => isPaneVisible(paneId)
+    )
     paneVisibleCache.set(paneId, cached)
   }
 

@@ -523,6 +523,7 @@ const syncWorkspaceTitle = () => {
       scope
     ),
     data: {
+      workspaceScope: $workspaceIsPage.get() ? undefined : (scope ?? { workspaceMode: 'sessions' }),
       // The tab's status dot — the SAME primitive the sidebar row and session
       // tiles render, so the main tab never disagrees with its sidebar row. A
       // fresh draft has no session to key by, which IS its status: the dot

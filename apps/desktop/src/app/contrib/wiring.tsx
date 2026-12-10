@@ -50,7 +50,7 @@ import { requestGatewayForProfile } from '@/store/gateway'
 import { reconnectGateway } from '@/store/gateway-reconnect'
 import { $interfaceMode, shownInMode } from '@/store/interface-mode'
 import { $pinnedSessionIds, pinSession, restoreWorktree, unpinSession } from '@/store/layout'
-import { notifyError } from '@/store/notifications'
+import { notify, notifyError } from '@/store/notifications'
 import { $poolLimitsSettingsRequest } from '@/store/pool-limits'
 import { $previewTarget } from '@/store/preview'
 import {
@@ -1018,11 +1018,8 @@ export function ContribWiring({ children }: { children: ReactNode }) {
   // it — Cursor-style. Every click opens a fresh "New session" tab (multiple
   // empty tabs are fine since none touch the session list).
   //
-  // Bot Mode aims the "+" at the selected bot's own profile. Anything short of
-  // an exact route — a group chat's `blocked` target, an orphaned roster row —
-  // falls THROUGH to the ordinary session rather than refusing: the main strip
-  // carries plain session tabs alongside bot chats, so a "+" there must never
-  // be dead just because the sidebar's current selection has nowhere to route.
+  // Bit tabs must stay under their selected owner. A removed/blocked owner
+  // cannot silently create a session in the ambient profile instead.
   const openNewSessionTab = useCallback(() => {
     const workspaceOwnerKey = $workspaceOwnerKey.get()
     const workspaceNewSessionTarget = $workspaceNewSessionTarget.get()
@@ -1036,6 +1033,19 @@ export function ContribWiring({ children }: { children: ReactNode }) {
           workspaceMode: 'bots',
           workspaceOwnerKey
         }
+      })
+
+      return
+    }
+
+    if ($workspaceMode.get() === 'bots') {
+      notify({
+        kind: 'warning',
+        title: translateNow('zones.newSessionTab'),
+        message:
+          workspaceNewSessionTarget?.kind === 'blocked'
+            ? workspaceNewSessionTarget.message
+            : 'Select a Bit before opening a new chat.'
       })
 
       return

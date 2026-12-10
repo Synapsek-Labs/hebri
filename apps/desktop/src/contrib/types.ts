@@ -12,8 +12,8 @@ export type ContributionSource = 'core' | (string & {})
 /**
  * Which workspace surface the window is looking at. `'sessions'` is the classic
  * session workspace; `'bots'` means Bot Mode has one exact bot selected,
- * identified by an opaque owner key. Consumers ADAPT to this — it steers where
- * the `+` routes — but it never decides whether a pane renders.
+ * identified by an opaque owner key. It scopes chat tabs and the `+` route;
+ * unscoped tools and pages remain available across workspaces.
  */
 export type WorkspaceMode = 'sessions' | 'bots'
 
