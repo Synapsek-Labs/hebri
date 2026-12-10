@@ -15,6 +15,9 @@ The sidecar:
 
 ## Install
 
+Requires Node.js 20.19 or newer (Hebri's managed Windows installer supplies
+Node.js 22). The patched CSS parser uses Node's synchronous ESM loading support.
+
 ```bash
 cd plugins/platforms/photon/sidecar
 npm install
