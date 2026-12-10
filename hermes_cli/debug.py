@@ -30,7 +30,7 @@ _EMAIL_ADDRESS_RE = re.compile(
     r"(?![A-Za-z0-9._%+-])")
 _PASTE_RS_URL = "https://paste.rs/"  # primary; dpaste.com is the fallback
 _DPASTE_COM_URL = "https://dpaste.com/api/"
-_USER_AGENT = "hermes-agent/debug-share"
+_USER_AGENT = "hebri/debug-share"
 _MAX_LOG_BYTES = 512_000  # per log file for upload (paste.rs caps at ~1 MB)
 _AUTO_DELETE_SECONDS = 21600  # 6 hours
 
@@ -515,63 +515,20 @@ def run_debug_share(args):
         print(f"⚠️  {len(dpaste_urls)} of {len(result.urls)} upload(s) fell back to "
               f"dpaste.com: those pastes stay public for {expiry} day(s) and CANNOT be "
               "deleted with `hebri debug delete`.\n"
-              "\nShare these links with the Hermes team for support.")
+              "\nShare these links with the Synapsek team for support.")
     else:
         print(f"\n⏱  Pastes will auto-delete in {result.auto_delete_seconds // 3600} hours.\n"
               "To delete now:  hebri debug delete <url>\n"
-              "\nShare these links with the Hermes team for support.")
-
-
-_NOUS_PRIVACY_NOTICE = """\
-⚠️  --nous: This uploads your debug bundle to Nous-INTERNAL storage (AWS S3),
-    NOT a public paste service. The following is included:
-  • System info (OS, Python/Hermes version, provider, which API keys are
-    configured — NOT the actual keys)
-  • Full agent.log, gateway.log, and desktop.log (up to 512 KB each — likely
-    contains conversation content, tool outputs, and file paths)
-
-  • The bundle is viewable only by Nous staff (and allowlisted Discord mods)
-    via a Google-login-gated viewer.
-  • It is NOT a public paste — there is no public URL to the contents.
-  • It auto-deletes after 14 days.
-"""
+              "\nShare these links with the Synapsek team for support.")
 
 
 def _run_debug_share_nous(args, *, log_lines: int, redact: bool) -> None:
-    """``hebri debug share --nous``: gzip the same bundle into the Nous envelope → Nous-S3."""
-    from hermes_cli.diagnostics_upload import share_to_nous
-    print(_NOUS_PRIVACY_NOTICE)
-    if not _confirm_upload(args):
-        return
-    if not redact:
-        print("⚠️  --no-redact is set: secrets in your logs will NOT be redacted before upload.\n")
-    print("Collecting debug report...")
-    _best_effort_sweep_expired_pastes()
-    bundle = collect_share_bundle(log_lines=log_lines, redact=redact)
-    if redact:
-        logger.info("hebri debug share --nous: applied force-mode redaction before upload")
-    print("Uploading to Nous diagnostics storage...")
-    try:
-        res = share_to_nous(build_nous_bundle(bundle, redact=redact))
-    except Exception as exc:
-        print(f"\nNous upload failed: {exc}\n"
-              "\nThe Nous diagnostics service may be unavailable or not yet provisioned.\n"
-              "Run `hebri debug share --local` to print the report instead, "
-              "or `hebri debug share` to upload to a public paste service.\n", file=sys.stderr)
-        sys.exit(1)
-    view_url = res.get("viewUrl") or res.get("view_url")
-    expires_at = res.get("expiresAt") or res.get("expires_at")
-    print("\nDebug bundle uploaded to Nous (private):")
-    print(f"  View URL  {view_url}" if view_url
-          else f"  (no view URL returned; upload id: {res.get('id', '?')})")
-    print(f"\n⏱  Auto-deletes at {expires_at} (14-day retention)." if expires_at
-          else "\n⏱  Auto-deletes after 14 days.")
-    print("\nShare this private link with the Nous team — only Nous staff "
-          "(via Google login) can open it.\n"
-          "\nPick up the discussion in:\n"
-          "  GitHub Issues        https://github.com/satoshilove/hebri/issues\n"
-          "  Synapsek Support     https://synapseklabs.org/help\n"
-          "  Discord              https://discord.gg/NousResearch")
+    """Reject the inherited upload mode before collecting or sending data."""
+    raise SystemExit(
+        "The legacy --nous upload is not available in Hebri. "
+        "Use hebri debug share --local to inspect a report, then contact "
+        "https://synapseklabs.org/help or https://github.com/Synapsek-Labs/hebri/issues. "
+        "No report was uploaded.")
 
 
 def run_debug_delete(args):
@@ -615,8 +572,6 @@ Options (share):
   --lines N    Number of log lines to include (default: 200)
   --expire N   dpaste.com fallback retention in days (default: 1)
   --local      Print report locally instead of uploading
-  --nous       Upload to Nous-internal storage (private, staff-only,
-               auto-deletes in 14 days) instead of a public paste
   --no-redact  Disable upload-time secret redaction (default: redact)
 
 Options (delete):

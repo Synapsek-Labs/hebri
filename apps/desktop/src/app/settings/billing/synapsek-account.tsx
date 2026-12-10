@@ -165,6 +165,7 @@ export function SynapsekAccountSettings({
   ) {
     setBusy(true)
     setReadyScope(null)
+    const requestedScope = scopeKey
 
     try {
       const expectedUserId = view.account?.userId || view.recoveryUserId
@@ -187,6 +188,15 @@ export function SynapsekAccountSettings({
       } else if (result.value) {
         setError(result.value.error || '')
         setView(result.value)
+        if (operation === 'signIn' && onboarding && result.value.state === 'signed_in' &&
+          result.value.account?.managedInferenceEnabled && lifetime.active &&
+          currentScope.current === requestedScope) {
+          try {
+            await selectSynapsek()
+          } catch {
+            setError('model_selection_failed')
+          }
+        }
       }
     } catch {
       setError('account_operation_failed')
@@ -218,7 +228,7 @@ export function SynapsekAccountSettings({
         ) : (
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy || error === 'not_available'} onClick={() => void run('signIn')}>
-              {busy ? copy.working : copy.signIn}
+              {busy ? copy.working : welcome.connect}
             </Button>
             <Button disabled={busy} onClick={() => void run('openSignup')} variant="outline">
               {start.create}

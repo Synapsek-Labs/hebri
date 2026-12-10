@@ -22,7 +22,6 @@ Examples:
     hebri debug share --expire 30  Keep dpaste.com fallback pastes for 30 days
     hebri debug share --local      Print report locally (no upload)
     hebri debug share --no-redact  Disable upload-time secret redaction
-    hebri debug share --nous       Upload to Nous-internal storage (private)
     hebri debug delete <url>       Delete a previously uploaded paste
 """)
     debug_sub = debug_parser.add_subparsers(dest="debug_command")
@@ -52,11 +51,7 @@ Examples:
             "into the public paste service.")
     share_parser.add_argument(
         "--nous", action="store_true",
-        help="Upload the debug bundle to Nous-internal storage (AWS S3) instead "
-            "of a public paste service. The bundle is private — viewable only "
-            "by Nous staff (and allowlisted Discord mods) via a Google-login-"
-            "gated viewer — and auto-deletes after 14 days. Still force-redacts "
-            "secrets unless --no-redact is also passed.")
+        help="Removed legacy upload option; use --local and contact Synapsek support.")
     delete_parser = debug_sub.add_parser(
         "delete", help="Delete a paste uploaded by 'hebri debug share'")
     delete_parser.add_argument(

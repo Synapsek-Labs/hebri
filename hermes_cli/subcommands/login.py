@@ -2,42 +2,32 @@
 
 from __future__ import annotations
 
+import argparse
 from typing import Callable
 
 
 def build_login_parser(subparsers, *, cmd_login: Callable) -> None:
-    """Attach the deprecated ``login`` subcommand (handler only prints a deprecation notice).
-
-    Kept registered so old scripts get the actionable message instead of argparse's
-    ``invalid choice``. Registered WITHOUT ``help=`` so it is omitted from ``hebri --help``
-    (``help=SUPPRESS`` leaks ``==SUPPRESS==`` for top-level subparsers on 3.12+). ``--provider``
-    takes ANY value (no ``choices=``) so the handler is reached rather than argparse erroring.
-
-    This hides a command that no longer works (#24756) without the ``help=argparse.SUPPRESS``
-    ``==SUPPRESS==`` leak that argparse emits for a top-level subparser on Python 3.12+.
-    """
+    """Connect Synapsek; old provider flags are parsed only to reject safely."""
     login_parser = subparsers.add_parser(
-        "login",
-        description="Deprecated. Use `hebri auth` to manage credentials, "
-            "`hebri model` to select a provider, or `hebri setup` for full setup.")
-    # No ``choices=`` on purpose — the handler is a deprecation notice that
-    # ignores the value, and a restrictive list would reject providers the user
-    # legitimately wants (e.g. ``anthropic``) with an argparse error before the
-    # friendly redirect message is ever printed.
+        "login", help="Connect your Synapsek account and use Synapsek Auto",
+        description="Sign in in your browser, approve this device, and use Synapsek Auto. "
+            "An eligible paid plan is required. Use `hebri model` for your own provider.")
+    # Keep parsing legacy options to return a safe migration message. Never
+    # send a Synapsek credential to a caller-selected issuer or disable TLS.
     login_parser.add_argument(
-        "--provider", default=None, help="(deprecated) Provider name; ignored — see `hebri model`")
-    login_parser.add_argument("--portal-url", help="Portal base URL (default: production portal)")
+        "--provider", default=None, help="Use synapsek; for another provider use `hebri model`")
+    login_parser.add_argument("--portal-url", help=argparse.SUPPRESS)
     login_parser.add_argument(
-        "--inference-url", help="Inference API base URL (default: production inference API)")
+        "--inference-url", help=argparse.SUPPRESS)
     login_parser.add_argument(
-        "--client-id", default=None, help="OAuth client id to use (default: hermes-cli)")
-    login_parser.add_argument("--scope", default=None, help="OAuth scope to request")
+        "--client-id", default=None, help=argparse.SUPPRESS)
+    login_parser.add_argument("--scope", default=None, help=argparse.SUPPRESS)
     login_parser.add_argument(
         "--no-browser", action="store_true",
         help="Do not attempt to open the browser automatically")
     login_parser.add_argument(
-        "--timeout", type=float, default=15.0, help="HTTP request timeout in seconds (default: 15)")
-    login_parser.add_argument("--ca-bundle", help="Path to CA bundle PEM file for TLS verification")
+        "--timeout", type=float, default=None, help=argparse.SUPPRESS)
+    login_parser.add_argument("--ca-bundle", help=argparse.SUPPRESS)
     login_parser.add_argument(
-        "--insecure", action="store_true", help="Disable TLS verification (testing only)")
+        "--insecure", action="store_true", help=argparse.SUPPRESS)
     login_parser.set_defaults(func=cmd_login)

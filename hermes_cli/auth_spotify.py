@@ -276,7 +276,7 @@ def _spotify_interactive_setup(redirect_uri_hint: str) -> str:
         "Steps:\n"
         f"  1. Opening {SPOTIFY_DASHBOARD_URL} in your browser...\n"
         "  2. Click 'Create app' and fill in:\n"
-        "       App name:     anything (e.g. hermes-agent)\n"
+        "       App name:     anything (e.g. hebri)\n"
         "       Description:  anything\n"
         f"       Redirect URI: {redirect_uri_hint}\n"
         "       API/SDK:      Web API\n"
