@@ -107,7 +107,7 @@ describe('onboarding Picker', () => {
     try {
       render(<Picker ctx={ctx} />)
       fireEvent.click(screen.getByRole('button', { name: /Use Synapsek/ }))
-      expect(await screen.findByRole('button', { name: 'Sign in with Synapsek' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Sign in and use Synapsek Auto' })).toBeTruthy()
       expect(window.location.hash).toBe(hash)
       expect($desktopOnboarding.get().firstRunSkipped).toBe(false)
       expect($desktopOnboarding.get().configured).toBe(false)

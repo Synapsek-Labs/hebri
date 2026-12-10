@@ -32,7 +32,7 @@ from agent.thinking_timeout_guidance import build_thinking_timeout_guidance, is_
 from agent.vision_message_prep import _provider_model_key
 from agent.turn_failure_copy import (
     CONTENT_POLICY_NEXT_STEPS, content_policy_copy, exhausted_copy, limit_reset_copy, nonretryable_copy,
-    provider_label_for, site_copy, stamp_failure,
+    provider_label_for, site_copy, stamp_failure, SYNAPSEK_ACCESS_GUIDANCE,
 )
 from agent.turn_retry_state import TurnRetryState
 from hermes_constants import display_hermes_home
@@ -801,6 +801,9 @@ def _print_nonretryable_auth_guidance(
     """Actionable guidance for a terminal auth / billing error."""
     from agent.conversation_loop import _print_billing_or_entitlement_guidance, _print_nous_entitlement_guidance
 
+    if str(provider or "").strip().lower() == "synapsek" and classified.is_auth:
+        _vlines(agent, SYNAPSEK_ACCESS_GUIDANCE)
+        return
     if classified.reason == FailoverReason.billing and _print_billing_or_entitlement_guidance(
         agent, capability="model access", provider=provider, base_url=str(base_url),
         model=model, unverified=classified.billing_unverified,

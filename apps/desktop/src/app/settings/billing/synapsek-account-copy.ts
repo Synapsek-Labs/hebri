@@ -13,11 +13,14 @@ type Copy = {
   remove: string
   removeNotice: string
   error: string
+  accessDenied: string
   unavailable: string
 }
 
 export const accountCopy: Record<Locale, Copy> = {
   it: {
+    accessDenied:
+      'Synapsek non ha autorizzato questa richiesta. Aggiorna il tuo account e verifica il piano e l’approvazione del dispositivo. Se l’accesso è scaduto, accedi di nuovo.',
     unavailable:
       'L’accesso desktop Synapsek non è ancora attivo su questo server. Puoi continuare con il tuo fornitore di modelli.',
     title: 'Account Synapsek',
@@ -36,6 +39,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'Impossibile completare la richiesta. Aggiorna l’account per riprovare. Se una sessione salvata blocca l’accesso, esci prima di riconnetterti.'
   },
   en: {
+    accessDenied:
+      'Synapsek did not authorize this request. Refresh your account and check your plan and device approval. If your sign-in has expired, sign in again.',
     unavailable:
       'Synapsek desktop sign-in is not enabled on this server yet. You can continue with your own model provider.',
     title: 'Synapsek account',
@@ -55,6 +60,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'The account request could not finish. Refresh to retry. If a saved session blocks sign-in, sign out before reconnecting.'
   },
   de: {
+    accessDenied:
+      'Synapsek hat diese Anfrage nicht autorisiert. Aktualisiere dein Konto und prüfe deinen Tarif und die Gerätefreigabe. Wenn deine Anmeldung abgelaufen ist, melde dich erneut an.',
     unavailable:
       'Die Synapsek-Desktop-Anmeldung ist auf diesem Server noch nicht aktiviert. Du kannst deinen eigenen Modellanbieter weiterverwenden.',
     title: 'Synapsek-Konto',
@@ -74,6 +81,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'Die Kontoanfrage konnte nicht abgeschlossen werden. Aktualisiere das Konto, um es erneut zu versuchen. Falls eine gespeicherte Sitzung die Anmeldung blockiert, melde dich vor dem erneuten Verbinden ab.'
   },
   es: {
+    accessDenied:
+      'Synapsek no ha autorizado esta solicitud. Actualiza tu cuenta y comprueba tu plan y la aprobación del dispositivo. Si tu sesión ha caducado, vuelve a iniciar sesión.',
     unavailable:
       'El inicio de sesión de escritorio de Synapsek aún no está habilitado en este servidor. Puedes seguir usando tu propio proveedor de modelos.',
     title: 'Cuenta de Synapsek',
@@ -92,6 +101,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'No se pudo completar la solicitud. Actualiza la cuenta para volver a intentarlo. Si una sesión guardada bloquea el acceso, cierra la sesión antes de volver a conectarte.'
   },
   fr: {
+    accessDenied:
+      'Synapsek n’a pas autorisé cette demande. Actualisez votre compte et vérifiez votre forfait et l’autorisation de l’appareil. Si votre session a expiré, reconnectez-vous.',
     unavailable:
       'La connexion Synapsek Desktop n’est pas encore activée sur ce serveur. Vous pouvez continuer avec votre propre fournisseur de modèles.',
     title: 'Compte Synapsek',
@@ -111,6 +122,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'La demande n’a pas pu aboutir. Actualisez le compte pour réessayer. Si une session enregistrée bloque la connexion, déconnectez-vous avant de vous reconnecter.'
   },
   ja: {
+    accessDenied:
+      'Synapsek はこのリクエストを承認しませんでした。アカウントを更新し、プランとデバイスの承認を確認してください。ログインの有効期限が切れている場合は、再度ログインしてください。',
     unavailable:
       'このサーバーでは Synapsek デスクトップへのサインインがまだ有効になっていません。独自のモデルプロバイダーは引き続き使用できます。',
     title: 'Synapsek アカウント',
@@ -130,6 +143,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'アカウントのリクエストを完了できませんでした。アカウントを更新して再試行してください。保存されたセッションがサインインを妨げている場合は、サインアウトしてから再接続してください。'
   },
   ru: {
+    accessDenied:
+      'Synapsek не разрешил этот запрос. Обновите данные аккаунта и проверьте тариф и разрешение для устройства. Если срок сеанса истёк, войдите снова.',
     unavailable:
       'Вход в Synapsek Desktop на этом сервере ещё не включён. Вы можете продолжить со своим поставщиком моделей.',
     title: 'Аккаунт Synapsek',
@@ -148,6 +163,8 @@ export const accountCopy: Record<Locale, Copy> = {
       'Не удалось выполнить запрос. Обновите аккаунт, чтобы повторить попытку. Если сохранённая сессия мешает входу, выйдите перед повторным подключением.'
   },
   ar: {
+    accessDenied:
+      'لم يسمح Synapsek بهذا الطلب. حدّث حسابك وتحقق من خطتك والموافقة على الجهاز. إذا انتهت صلاحية تسجيل الدخول، فسجّل الدخول مجددًا.',
     unavailable:
       'تسجيل الدخول إلى Synapsek لسطح المكتب غير مفعّل على هذا الخادم بعد. يمكنك متابعة استخدام مزود النماذج الخاص بك.',
     title: 'حساب Synapsek',
@@ -166,6 +183,7 @@ export const accountCopy: Record<Locale, Copy> = {
       'تعذّر إكمال طلب الحساب. حدّث الحساب للمحاولة مجددًا. إذا كانت جلسة محفوظة تمنع تسجيل الدخول، فسجّل الخروج قبل إعادة الاتصال.'
   },
   zh: {
+    accessDenied: 'Synapsek 未授权此请求。请刷新账户并检查套餐和设备批准状态。如果登录已过期，请重新登录。',
     unavailable: '此服务器尚未启用 Synapsek 桌面登录。你可以继续使用自己的模型提供商。',
     title: 'Synapsek 账户',
     introduction: '使用现有的 Synapsek 账户和订阅。登录不会上传本地聊天或文件。',
@@ -181,6 +199,7 @@ export const accountCopy: Record<Locale, Copy> = {
     error: '无法完成账户请求。请刷新账户后重试。如果已保存的会话阻止登录，请先退出登录再重新连接。'
   },
   'zh-hant': {
+    accessDenied: 'Synapsek 未授權此請求。請重新整理帳戶並檢查方案和裝置核准狀態。如果登入已過期，請重新登入。',
     unavailable: '此伺服器尚未啟用 Synapsek 桌面登入。你可以繼續使用自己的模型供應商。',
     title: 'Synapsek 帳戶',
     introduction: '使用現有的 Synapsek 帳戶和訂閱。登入不會上傳本機聊天或檔案。',

@@ -117,7 +117,7 @@ describe('Help learning', () => {
     await screen.findByText(/guide paused because “Narrow the list”/, {}, { timeout: 5500 })
     expect(screen.queryByRole('button', { name: 'Finish' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Start Find generated files' })).toBeTruthy()
-    expect(screen.getByLabelText('route').textContent).toBe('/help?section=tutorials')
+    await waitFor(() => expect(screen.getByLabelText('route').textContent).toBe('/help?section=tutorials'))
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(screen.queryByText(/guide paused because/)).toBeNull()
   }, 10000)

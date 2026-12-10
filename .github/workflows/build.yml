@@ -55,7 +55,11 @@ jobs:
           python3 -m venv .venv
           .venv/bin/python -m pip install -e . pytest==9.1.1
       - name: Test standalone account recovery and existing model configurations
-        run: bash scripts/run_tests.sh tests/hermes_cli/test_synapsek_standalone.py --tb=short
+        run: >-
+          bash scripts/run_tests.sh tests/hermes_cli/test_synapsek_standalone.py
+          tests/agent/test_synapsek_access_guidance.py --tb=short
+      - name: Test native Linux desktop launcher
+        run: bash scripts/run_tests.sh tests/hermes_cli/test_linux_desktop_entry.py --tb=short
       - name: Test signing-secret migration with disposable encryption keys
         run: |
           .venv/bin/python -m pip install --require-hashes --only-binary=:all: -r scripts/ci/signing-migration-requirements.txt

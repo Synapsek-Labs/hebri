@@ -204,6 +204,11 @@ export function isOAuthReauthSurface(surface: ErrorSurface | null | undefined): 
   return surface?.layer === 'auth' && surface.authKind === 'oauth' && Boolean(surface.provider)
 }
 
+/** The bridge capability is managed by the Synapsek account, never a user API key. */
+export function isSynapsekAccountRefusal(surface: ErrorSurface | null | undefined): boolean {
+  return surface?.provider === 'synapsek' && surface.layer === 'auth'
+}
+
 /** True when the failed turn's provider rejected a saved API key — the fix is
  *  replacing the key in Settings → Keys, then retrying. */
 export function isApiKeyRejectedSurface(surface: ErrorSurface | null | undefined): surface is ErrorSurface & {

@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { accountCopy } from '@/app/settings/billing/synapsek-account-copy'
 import { en } from '@/i18n/en'
 import type { ErrorCardCopy } from '@/i18n/types'
 import { $displayTimestamps } from '@/store/display-timestamps'
@@ -374,6 +375,24 @@ describe('scheduled retry at the usage-limit reset (#98852)', () => {
 })
 
 describe('rejected API key recovery', () => {
+  it.each(['api_key', 'oauth'])(
+    'routes Synapsek %s refusals to account settings without asking for a key',
+    async authKind => {
+      render(
+        <MemoryRouter>
+          <LocationProbe />
+          <Harness
+            assistant={failedMessage({ authKind, code: 'auth', layer: 'auth', provider: 'synapsek', retryable: false })}
+          />
+        </MemoryRouter>
+      )
+      expect(await screen.findByText(accountCopy.en.accessDenied)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: en.assistant.thread.errorUpdateApiKey })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: accountCopy.en.title }))
+      expect(screen.getByTestId('location').textContent).toBe('/settings?tab=billing')
+      expect(startManualProviderOAuth).not.toHaveBeenCalled()
+    }
+  )
   it('names the key as the problem and deep-links Settings → Keys to that env var', async () => {
     render(
       <MemoryRouter>

@@ -53,20 +53,69 @@ Personal plans. Existing explicit developer grants remain a separate test featur
 
 ## Local evidence and limits
 
-- 71 focused desktop account/bridge/onboarding tests, including token replacement,
-  owner pinning, server denial, concurrent sign-out, explicit activation and late
-  account responses. TypeScript and desktop production build pass.
-- Two native Electron tests pass using this built Lab and disposable profiles:
-  empty-provider setup, keyboard/narrow layout, reload/restart, and an existing
-  configured provider. Screenshots inspected locally.
-- 46 Python CLI/account/support tests pass, with standalone account tests run in
-  their own process as required for profile-state isolation; focused Ruff passes.
-- Companion backend: 52 tests pass, including real loopback HTTP streaming and
-  cancellation, database-backed budget/settlement, model filters and cache expiry.
+- Windows Electron/platform suite: 2,468 passed, 48 platform/optional skips.
+- Broad renderer suite: 8,642 passed, one skipped, one obsolete onboarding-label
+  assertion failed. Corrected the assertion to the explicit Auto activation label.
+  Linux CI also exposed a tutorial test reading the route before asynchronous
+  restoration completed; it now waits for the same required destination.
+  The final focused renderer run passed all 87 tests across five files.
+- Real managed-account denial exposed misleading API-key recovery. Chat, terminal
+  and the desktop error card now direct users to their Synapsek account, plan and
+  device approval. The desktop copy covers all ten supported locales. Regression
+  tests cover both legacy API-key and OAuth error metadata; own-provider API-key
+  recovery is preserved. Fifteen final Python recovery/login tests pass.
+- TypeScript, changed-file lint, focused Ruff and production build pass. The full
+  Linux renderer suite must pass again on the new review commit.
+- Native Electron walkthroughs exercise provider setup after reload/restart,
+  existing-provider preservation, keyboard focus and narrow windows. The actual
+  local-to-remote-to-local gateway test passes two cycles without modifying the
+  other gateway's or Bit's provider configuration. Its fixture now sets the
+  canonical Hebri home and selects the intended gateway control explicitly.
+- Native reliability checks pass concurrent chats, restart/resume, WebSocket
+  disconnect/reconnect and interruption between two real file writes: the first
+  write remains, the second never occurs, and no completion is falsely reported.
+  Separate native approval/decline and session-compression/queued-prompt tests pass.
+- The canonical per-file Python runner passed 45 of 46 selected files on Windows;
+  the Linux launcher file then passed on local Ubuntu: 46 passed, two platform
+  skips. It used an isolated home and the same committed launcher source, with
+  native symlink, permission and XDG behavior. It is also included in the Ubuntu
+  CI job. Tests are not disabled or changed to fake Linux on Windows.
+- Companion backend: 183 tests across 17 files pass, covering authentication,
+  device binding, SQL permissions, model policy, streaming/cancellation and
+  database-backed budget settlement. Its current GitHub Verify run also passed.
+- All four Hebri Node lockfile audits and the 270-package locked Python audit
+  reported no known advisories on this check. This is not a guarantee against
+  unknown vulnerabilities. The separate backend's previously reported transitive
+  advisories still need their own dependency review.
 
-This establishes fewer network round trips, not a measured percentage speedup or
-equal latency to direct OpenRouter. Native tests use synthetic accounts/providers.
-No customer credentials, installed profiles, production flags or balances changed.
-Live paid-account reply verification and protected cross-platform release checks
-remain required. The historical customer HTTP400 incident is not resolved merely
-by this performance change.
+### Real model qualification
+
+Seven phases passed through the current Hebri agent, account controller and
+inference bridge into the current backend handler and real OpenRouter models:
+CSV/file work, a coding repair with four executed unit tests, KEEL save, recall,
+forget, absence verification across separate processes, and LLM context compression
+followed by recall. The compression fixture reduced its estimated assembled context
+from 28,165 to 15,241 tokens and retained its required phrase. This single fixture
+does not establish a general token-saving percentage or long-run memory accuracy.
+
+There were 26 managed completions, restricted to `z-ai/glm-5.3-flash` and
+`deepseek/deepseek-v4.1-flash-1017`. One configuration request and one full account
+snapshot served the warm sequence; 14 model-list requests remained. All 26 usage
+rows finalized, and the USD 0.003437 total from provider-cost settlement matched
+the disposable ledger. The agent's local alias price estimate is not used for this
+cost result. An additional denied-account run made no model completion or tool
+call and displayed the corrected recovery instructions.
+
+This used synthetic account/device responses and a disposable database with the
+real payment migrations and an ordinary Plus fixture, without a developer grant.
+It validates the managed inference and accounting path locally, not production
+OAuth or Denise/Davide's live accounts. Model traffic was real; no customer data,
+installed profiles, production flags or production balances changed.
+
+Fewer round trips are proven, not equal latency to direct OpenRouter. Physical
+sleep/wake and multi-hour soak remain unqualified by these shorter tests. The
+optional local `get-windows` native module was unavailable, so `read_window_below`
+is not qualified by this Lab build. Live paid-account replies, exact-head CI,
+reviews, and signed Windows/macOS/Linux installation and upgrade checks remain
+release gates. The historical customer HTTP400 incident is not resolved merely
+by these local tests. No production deployment or public release is performed.
