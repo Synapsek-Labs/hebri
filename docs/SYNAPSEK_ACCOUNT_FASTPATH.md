@@ -1,5 +1,9 @@
 # Synapsek account and inference changes — 10 December 2026
 
+Review candidates: [Hebri #95](https://github.com/Synapsek-Labs/hebri/pull/95)
+and [backend #278](https://github.com/Synapsek-Labs/synapsek-labs/pull/278).
+Both target main for protected qualification; neither is a published release.
+
 Hebri keeps the agent loop, tools, KEEL memory and compaction locally. Synapsek
 authenticates the account and approved device, enforces model eligibility,
 reserves spend and settles actual provider usage. The managed provider key stays
