@@ -354,6 +354,13 @@ export function DesktopOnboardingOverlay({
     }
   }, [ctx, onboarding.flow.status, onboarding.manual, onboarding.providers])
 
+  // The installer and remote-connection form own input until the gateway is
+  // usable. A modal here would disable pointer input and trap keyboard focus
+  // even when the installer's higher stacking layer covers it visually.
+  if (!enabled && !onboarding.manual) {
+    return null
+  }
+
   if (
     !onboarding.manual &&
     (introReveal.phase !== 'hidden' || onboardingSurfaceActive() || shouldPlayFirstRunIntro(onboarding.firstRunSkipped))
@@ -361,7 +368,7 @@ export function DesktopOnboardingOverlay({
     return null
   }
 
-  // Mount from frame 1 so we replace the boot overlay seamlessly. The
+  // Once connected, keep the boot-to-provider transition seamless. The
   // configured field stays null until the runtime check resolves; only then
   // do we know whether to dismiss (true) or surface the picker (false).
   // EXCEPTION: manual mode (user opened the selector from a working app to
