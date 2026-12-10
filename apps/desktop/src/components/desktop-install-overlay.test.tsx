@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DesktopBootstrapEvent, DesktopBootstrapState, DesktopConnectionProbeResult } from '@/global'
 
 import { DesktopInstallOverlay } from './desktop-install-overlay'
+import { DesktopOnboardingOverlay } from './onboarding'
 
 function bootstrapState(overrides: Partial<DesktopBootstrapState> = {}): DesktopBootstrapState {
   return {
@@ -90,6 +91,27 @@ afterEach(() => {
 })
 
 describe('DesktopInstallOverlay first-run setup', () => {
+  it('keeps the actual installer and remote form outside any provider focus trap during boot', async () => {
+    installDesktopMock(bootstrapState({ setupChoice: { platform: 'win32', activeRoot: 'C:\\isolated\\hebri' } }))
+    render(
+      <>
+        <DesktopInstallOverlay />
+        <DesktopOnboardingOverlay enabled={false} profile="default" requestGateway={async () => undefined as never} />
+      </>
+    )
+
+    const remote = (await screen.findByText('Connect to existing Hebri')).closest('button')!
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.style.pointerEvents).not.toBe('none')
+    remote.focus()
+    expect(document.activeElement).toBe(remote)
+    fireEvent.click(remote)
+    expect(await screen.findByText('Gateway URL')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByText('Back'))
+    expect(await screen.findByText('Install Hebri locally')).toBeTruthy()
+  })
+
   it('continues local bootstrap only when Install Hebri locally is selected', async () => {
     const desktop = installDesktopMock(
       bootstrapState({
