@@ -87,7 +87,21 @@ qualification.
 5. Qualify Windows/macOS/Linux artifacts, signatures, feeds and upgrade from the
    current public version. Publish only after all applicable gates pass.
 
-The fresh npm advisory query for Hebri's root lock reported zero known findings.
-This is time-specific and does not audit every Python/Rust/optional-plugin graph,
+The initial root npm audit reported zero findings, but the complete CI audit
+correctly stopped on Photon sidecar dependencies. This branch also includes the
+same security patch as #93: `css-what` 8.1.0 and `protobufjs` 8.8.0. Photon now
+declares Node 20.19+ to match the parser's synchronous ESM requirement; Hebri's
+managed Windows Node is 22. Three real dependency checks pass (Cheerio selectors,
+protobuf round-trip/truncation rejection and Spectrum SDK import), as does the
+existing mixed-attachment patch. The exact four-lock `npm run audit:all` gate
+then reported zero findings for the workspace, WhatsApp, Photon and Nix locks.
+
+The separate backend #277 audit stopped on ExcelJS's `unzipper`. Its override
+was patched to 0.12.4; 41 document/account tests and TypeScript passed, and its
+high-severity gate passed. One moderate `glob` 7.2.3 advisory beneath archiver
+remains; forcing its major-14 replacement would require a separate compatibility
+change. This is recorded rather than waived or reported as a clean audit.
+
+These results are time-specific and do not audit every Python/Rust/optional-plugin graph,
 native binary, downloaded model or licence. No claim that all dependencies are
 latest or that either product is completely secure is made.
