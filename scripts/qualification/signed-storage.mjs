@@ -64,22 +64,31 @@ for (const phase of ['write', 'read-and-rotate', 'verify-rotation']) {
       socket.addEventListener('message', handler)
       socket.send(JSON.stringify({ id: requestId, method, params }))
     })
+    // The inspector can accept commands before Node's timers are initialized.
+    // Poll from the host so qualification never schedules timers during bootstrap.
+    const readinessDeadline = Date.now() + 45000
+    let ready = false
+    while (Date.now() < readinessDeadline) {
+      const readiness = await call('Runtime.evaluate', {
+        expression: `(() => {
+          try {
+            if (typeof process.execPath !== 'string' || typeof process.getBuiltinModule !== 'function') return false;
+            const req = process.getBuiltinModule('module').createRequire(${JSON.stringify(binary)});
+            const electron = req('electron');
+            if (!electron.app?.isReady()) return false;
+            globalThis.__hebriQualificationRequire = req;
+            return true;
+          } catch { return false; }
+        })()`, returnByValue: true
+      })
+      if (readiness.result.value === true) { ready = true; break }
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+    assert.ok(ready, 'Signed Electron app did not become ready')
     const result = await call('Runtime.evaluate', {
       expression: `globalThis.__hebriStorageQualification = (async () => {
-        const deadline = Date.now() + 30000;
-        while (typeof process.execPath !== 'string' || typeof process.getBuiltinModule('module').createRequire !== 'function') {
-          if (Date.now() >= deadline) throw new Error('Electron module loader did not become ready');
-          await new Promise(resolve => setTimeout(resolve, 100));
-        }
-        const req = process.getBuiltinModule('module').createRequire(${JSON.stringify(binary)});
-        globalThis.__hebriQualificationRequire = req;
-        let electron;
-        while (!electron) {
-          try { electron = req('electron'); } catch (error) {
-            if (Date.now() >= deadline) throw error;
-            await new Promise(resolve => setTimeout(resolve, 100));
-          }
-        }
+        const req = globalThis.__hebriQualificationRequire;
+        const electron = req('electron');
         const { app, safeStorage } = electron;
         await app.whenReady();
         if (!app.isPackaged) throw new Error('Expected packaged application');
