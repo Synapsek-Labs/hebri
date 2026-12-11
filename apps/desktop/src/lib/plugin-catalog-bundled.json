@@ -2087,12 +2087,12 @@
   {
     "name": "little-canary",
     "repo": "https://github.com/hermes-labs-ai/little-canary",
-    "sha": "b67c7292679f202e6378e439307dea1f82cbf243",
+    "sha": "61855a940a66fb8319742756c3ff72c720a89160",
     "subdir": "integrations/hermes-agent",
-    "description": "Screens user turns and blocks downstream tools on a BLOCK verdict; the original prompt still reaches the model.",
+    "description": "Optional local user-turn screener, not a security boundary. Checker failures allow tools; BLOCK verdicts expire after 15 minutes. Original prompts still reach the model.",
     "maintainer": "roli-lpci (Hermes Labs; independent of Nous Research)",
     "category": "general",
-    "version": "0.3.8",
+    "version": "0.4.0",
     "requires_hermes": ">=0.21.3",
     "platforms": []
   },
