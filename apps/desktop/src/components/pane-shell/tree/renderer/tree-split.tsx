@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { $paneStates, type PaneStateSnapshot, setPaneHeightOverride, setPaneWidthOverride } from '@/store/panes'
 
 import { $layoutEditMode, $layoutEditRevealsHidden } from '../../edit-mode'
+import { $workspaceMode, $workspaceOwnerKey, paneMatchesWorkspace } from '../../workspace-scope'
 import type { LayoutNode, SplitNode } from '../model'
 import { allPaneIds } from '../model'
 import {
@@ -112,6 +113,8 @@ export function TreeSplit({
   const overrides = useSubtreeOverrides(useMemo(() => allPaneIds(node), [node]))
   const editMode = useStore($layoutEditMode)
   const revealsHidden = useStore($layoutEditRevealsHidden)
+  const workspaceMode = useStore($workspaceMode)
+  const workspaceOwnerKey = useStore($workspaceOwnerKey)
   const collapsedSides = useStore($collapsedTreeSides)
   const horizontal = node.orientation === 'row'
   const axis = node.orientation
@@ -142,7 +145,10 @@ export function TreeSplit({
   // (unregistered) or narrow-collapsed panes stay gone. Restores itself on exit
   // (render-only).
   const paneGone = (id: string) =>
-    !paneFor(id) || (!revealsHidden && hiddenPanes.has(id)) || (narrow && Boolean(paneChrome(paneFor(id)).collapsible))
+    !paneFor(id) ||
+    !paneMatchesWorkspace(paneFor(id), workspaceMode, workspaceOwnerKey) ||
+    (!revealsHidden && hiddenPanes.has(id)) ||
+    (narrow && Boolean(paneChrome(paneFor(id)).collapsible))
 
   const trackCtx: TrackContext = { paneFor, paneGone, overrides }
 
@@ -153,7 +159,19 @@ export function TreeSplit({
   // EMPTY zones only exist in editor-authored trees (normalize prunes them on
   // every structural op) — they take space in edit mode as drop targets.
   const isEmptyZone = (child: LayoutNode) => child.type === 'group' && child.panes.length === 0
-  const isCollapsed = (child: LayoutNode) => subtreeGone(child, trackCtx) || (isEmptyZone(child) && !editMode)
+
+  const isCollapsed = (child: LayoutNode) => {
+    const ids = allPaneIds(child)
+
+    // Hide split zones belonging solely to another Bit, but always preserve
+    // the workspace floor so closing the last visible chat cannot erase main.
+    const otherWorkspace =
+      ids.length > 0 &&
+      !ids.includes('workspace') &&
+      ids.every(id => !paneMatchesWorkspace(paneFor(id), workspaceMode, workspaceOwnerKey))
+
+    return otherWorkspace || subtreeGone(child, trackCtx) || (isEmptyZone(child) && !editMode)
+  }
 
   // Min/max clamps come from a direct GROUP child's panes (the same clamps
   // the app's Pane props express). Floors apply to every zone; caps only when

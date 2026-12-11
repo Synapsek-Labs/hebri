@@ -10,6 +10,7 @@ interface WelcomeCopy {
   later: string
   laterHint: string
   browser: string
+  connect: string
   start: string
 }
 
@@ -26,6 +27,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
       'You can explore Hebri now. Connect a provider before chatting. We’ll remind you next time you open Hebri.',
     browser:
       'Sign in and approve this device in your browser, then return here. New to Synapsek? Create an account first, then sign in here.',
+    connect: 'Sign in and use Synapsek Auto',
     start: 'Start chatting'
   },
   it: {
@@ -40,6 +42,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
       'Puoi esplorare Hebri. Collega un fornitore prima di chattare. Te lo ricorderemo alla prossima apertura.',
     browser:
       'Accedi e autorizza questo dispositivo nel browser, poi torna qui. Non hai un account Synapsek? Crealo prima, poi accedi qui.',
+    connect: 'Accedi e usa Synapsek Auto',
     start: 'Inizia a chattare'
   },
   de: {
@@ -54,6 +57,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
       'Du kannst Hebri erkunden. Verbinde vor dem Chatten einen Anbieter. Beim nächsten Öffnen erinnern wir dich.',
     browser:
       'Melde dich im Browser an, genehmige dieses Gerät und kehre hierher zurück. Neu bei Synapsek? Erstelle zuerst ein Konto und melde dich dann hier an.',
+    connect: 'Anmelden und Synapsek Auto verwenden',
     start: 'Chat starten'
   },
   es: {
@@ -68,6 +72,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
       'Puedes explorar Hebri. Conecta un proveedor antes de chatear. Te lo recordaremos cuando vuelvas a abrir Hebri.',
     browser:
       'Inicia sesión y autoriza este dispositivo en el navegador, luego vuelve aquí. ¿Eres nuevo? Crea primero una cuenta Synapsek y después inicia sesión aquí.',
+    connect: 'Iniciar sesión y usar Synapsek Auto',
     start: 'Empezar a chatear'
   },
   fr: {
@@ -82,6 +87,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
       'Vous pouvez explorer Hebri. Connectez un fournisseur avant de discuter. Un rappel apparaîtra à la prochaine ouverture.',
     browser:
       'Connectez-vous et autorisez cet appareil dans votre navigateur, puis revenez ici. Nouveau sur Synapsek ? Créez un compte, puis connectez-vous ici.',
+    connect: 'Se connecter et utiliser Synapsek Auto',
     start: 'Commencer à discuter'
   },
   ja: {
@@ -95,6 +101,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
     laterHint: 'Hebriを見て回れます。チャットの前にプロバイダーを接続してください。次回起動時に再度ご案内します。',
     browser:
       'ブラウザーでログインしてこのデバイスを承認し、ここに戻ってください。初めての場合はSynapsekアカウントを作成してからここでログインします。',
+    connect: 'ログインしてSynapsek Autoを使う',
     start: 'チャットを始める'
   },
   ru: {
@@ -108,6 +115,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
     laterHint: 'Можно изучить Hebri. Для чата подключите провайдера. При следующем запуске мы напомним об этом.',
     browser:
       'Войдите и разрешите доступ этому устройству в браузере, затем вернитесь сюда. Нет аккаунта Synapsek? Сначала создайте его, затем войдите здесь.',
+    connect: 'Войти и использовать Synapsek Auto',
     start: 'Начать чат'
   },
   ar: {
@@ -121,6 +129,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
     laterHint: 'يمكنك استكشاف Hebri الآن. اربط مزوداً قبل الدردشة. سنذكرك عند فتح Hebri مجدداً.',
     browser:
       'سجّل الدخول ووافق على هذا الجهاز في المتصفح، ثم عد إلى هنا. جديد على Synapsek؟ أنشئ حساباً أولاً ثم سجّل الدخول هنا.',
+    connect: 'تسجيل الدخول واستخدام Synapsek Auto',
     start: 'بدء الدردشة'
   },
   zh: {
@@ -133,6 +142,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
     later: '稍后设置',
     laterHint: '现在可以浏览 Hebri。聊天前请连接提供商。下次打开 Hebri 时会再次提醒。',
     browser: '在浏览器中登录并批准此设备，然后返回这里。首次使用 Synapsek？请先创建账户，再回到这里登录。',
+    connect: '登录并使用 Synapsek Auto',
     start: '开始聊天'
   },
   'zh-hant': {
@@ -145,6 +155,7 @@ export const welcomeCopy: Record<Locale, WelcomeCopy> = {
     later: '稍後設定',
     laterHint: '現在可以瀏覽 Hebri。聊天前請連接提供者。下次開啟 Hebri 時會再次提醒。',
     browser: '在瀏覽器中登入並核准此裝置，然後返回這裡。首次使用 Synapsek？請先建立帳戶，再回到這裡登入。',
+    connect: '登入並使用 Synapsek Auto',
     start: '開始聊天'
   }
 }

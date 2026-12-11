@@ -223,6 +223,12 @@ _AUTH_COPY: Dict[str, str] = {
     ),
 }
 
+SYNAPSEK_ACCESS_GUIDANCE = (
+    "Synapsek did not authorize this request. Open Settings → Billing → Synapsek account, "
+    "refresh your account, and check your plan and device approval. "
+    "If your sign-in has expired, sign in again there or run `hebri login`."
+)
+
 CONTENT_POLICY_NEXT_STEPS = (
     "Try rewording your message or removing sensitive attachments, or switch to another "
     "model with /model."
@@ -411,6 +417,8 @@ def nonretryable_copy(
 ) -> str:
     """Chat copy for a terminal non-retryable rejection (auth, model missing, TLS, generic 4xx)."""
     label = provider_label_for(provider)
+    if str(provider or "").strip().lower() == "synapsek" and getattr(classified, "is_auth", False):
+        return f"{SYNAPSEK_ACCESS_GUIDANCE}\n\nProvider said: {summary}"
     if getattr(classified, "is_auth", False):
         from agent.error_surface import auth_kind
 

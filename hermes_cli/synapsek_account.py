@@ -161,3 +161,16 @@ def cli(args):
         if str(exc) == "secure_storage_unavailable":
             print("Unlock your OS keychain. Linux requires a running Secret Service keyring; credentials are never saved as plaintext.", file=sys.stderr)
         raise SystemExit(1)
+
+
+def login_command(args):
+    """Public shortcut; never reuse legacy issuer overrides for Synapsek."""
+    from types import SimpleNamespace
+
+    provider = getattr(args, "provider", None)
+    if provider not in (None, "synapsek"):
+        raise SystemExit("For your own provider, use hebri model or hebri auth add <provider>.")
+    if any(getattr(args, key, None) for key in
+           ("portal_url", "inference_url", "client_id", "scope", "ca_bundle", "insecure", "timeout")):
+        raise SystemExit("Synapsek sign-in uses its registered secure endpoint; custom OAuth overrides are not supported.")
+    return cli(SimpleNamespace(synapsek_action="login", no_browser=getattr(args, "no_browser", False)))

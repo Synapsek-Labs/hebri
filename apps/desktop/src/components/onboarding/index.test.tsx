@@ -6,7 +6,7 @@ import { $desktopOnboarding, type DesktopOnboardingState, type OnboardingContext
 import { makeOAuthProvider } from '@/test/oauth-provider'
 import type { OAuthProvider } from '@/types/hermes'
 
-import { Picker } from '.'
+import { DesktopOnboardingOverlay, Picker } from '.'
 
 function setProviders(providers: OAuthProvider[]) {
   $desktopOnboarding.set({
@@ -24,6 +24,23 @@ function setProviders(providers: OAuthProvider[]) {
 }
 
 const ctx: OnboardingContext = { requestGateway: async () => undefined as never }
+
+it('leaves installer input and focus available before the gateway connects', () => {
+  setProviders([])
+  $desktopOnboarding.set({ ...$desktopOnboarding.get(), configured: null })
+  render(
+    <>
+      <button>Install Hebri locally</button>
+      <DesktopOnboardingOverlay enabled={false} profile="default" requestGateway={ctx.requestGateway} />
+    </>
+  )
+
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.body.style.pointerEvents).not.toBe('none')
+  const install = screen.getByRole('button', { name: 'Install Hebri locally' })
+  install.focus()
+  expect(document.activeElement).toBe(install)
+})
 
 afterEach(() => {
   cleanup()
@@ -90,7 +107,7 @@ describe('onboarding Picker', () => {
     try {
       render(<Picker ctx={ctx} />)
       fireEvent.click(screen.getByRole('button', { name: /Use Synapsek/ }))
-      expect(await screen.findByRole('button', { name: 'Sign in with Synapsek' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Sign in and use Synapsek Auto' })).toBeTruthy()
       expect(window.location.hash).toBe(hash)
       expect($desktopOnboarding.get().firstRunSkipped).toBe(false)
       expect($desktopOnboarding.get().configured).toBe(false)

@@ -3,11 +3,9 @@
  * bot inside Bot Mode. Owner keys are opaque exact strings supplied by callers;
  * this module never parses profile names or infers connections.
  *
- * This is a SIGNAL, not a filter: consumers adapt to it — the `+` routes a new
- * session at the selected bot's profile — but nothing here decides whether a
- * pane renders. Scoping panes by workspace is how the main zone came to vanish
- * when Bot Mode's last chat closed; bot chats are ordinary tabs in the main
- * strip, beside session tabs.
+ * Session panes are visible only in their own workspace. Contributions and
+ * saved tabs remain registered, so switching Bits never closes their work.
+ * The main zone remains available even when the selected Bit has no tabs.
  *
  * No persistence here by design: the remembered active-pane map is window-local
  * memory so a switch away and back can restore where the user was, without any
@@ -16,7 +14,7 @@
 
 import { atom, batch } from 'nanostores'
 
-import type { WorkspaceMode } from '../../contrib/types'
+import type { Contribution, WorkspaceMode } from '../../contrib/types'
 
 /** Re-exported so workspace consumers can import it from here. */
 export type { WorkspaceMode } from '../../contrib/types'
@@ -26,6 +24,39 @@ export const $workspaceMode = atom<WorkspaceMode>('sessions')
 
 /** Default workspace owner key: none (unscoped / global ownership). */
 export const $workspaceOwnerKey = atom<string | null>(null)
+
+export interface PaneWorkspaceScope {
+  workspaceMode: WorkspaceMode
+  workspaceOwnerKey?: string
+}
+
+/** Unscoped tools/pages belong to the window; scoped chats belong to one
+ * exact workspace. Never compare display names or infer a connection. */
+export function paneMatchesWorkspace(
+  pane: Contribution | undefined,
+  mode = $workspaceMode.get(),
+  ownerKey = $workspaceOwnerKey.get()
+): boolean {
+  const scope = (pane?.data as { workspaceScope?: PaneWorkspaceScope } | undefined)?.workspaceScope
+
+  return workspaceScopeMatches(scope, mode, ownerKey)
+}
+
+export function workspaceScopeMatches(
+  scope: PaneWorkspaceScope | undefined,
+  mode = $workspaceMode.get(),
+  ownerKey = $workspaceOwnerKey.get()
+): boolean {
+  if (!scope) {
+    return true
+  }
+
+  if (scope.workspaceMode !== mode) {
+    return false
+  }
+
+  return mode === 'sessions' || Boolean(ownerKey && scope.workspaceOwnerKey === ownerKey)
+}
 
 /** Exact route for a fresh session in the current workspace. Kept structural
  *  here so the generic pane shell does not depend on profile/gateway stores. */
@@ -38,8 +69,7 @@ export interface WorkspaceSessionRoute {
 
 /** Where the shared `+` / session.newTab command should aim in this workspace.
  *  `blocked` states why this owner has no route of its own (a group chat, an
- *  orphaned roster row) — it never disables the `+`, which falls back to an
- *  ordinary session: bot chats and session tabs share the one main strip. */
+ *  orphaned roster row). Do not substitute an unrelated profile for that owner. */
 export type WorkspaceNewSessionTarget =
   { kind: 'blocked'; message: string } | { kind: 'route'; route: WorkspaceSessionRoute }
 

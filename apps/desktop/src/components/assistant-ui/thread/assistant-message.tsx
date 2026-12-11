@@ -16,6 +16,7 @@ import { requestModelMenuToggle } from '@/app/chat/composer/focus'
 import { useComposerScope } from '@/app/chat/composer/scope'
 import { useSessionView } from '@/app/chat/session-view'
 import { SETTINGS_ROUTE } from '@/app/routes'
+import { accountCopy } from '@/app/settings/billing/synapsek-account-copy'
 import { dispatchedTo } from '@/components/assistant-ui/thread/agent-delivery'
 import { ChangedFilesCard } from '@/components/assistant-ui/thread/changed-files-card'
 import {
@@ -47,6 +48,7 @@ import {
   formatLimitReset,
   formatResetClock,
   isOAuthReauthSurface,
+  isSynapsekAccountRefusal,
   scheduledRetryDelayMs
 } from '@/lib/error-surface'
 import { errorCardText } from '@/lib/error-surface-copy'
@@ -542,10 +544,13 @@ const useErrorText = () =>
   })
 
 const ErrorCardHeadline: FC = () => {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const surface = useErrorSurface()
   const errorText = useErrorText()
-  const { body, title } = errorCardText(t.assistant.thread, surface)
+
+  const { body, title } = isSynapsekAccountRefusal(surface)
+    ? { title: accountCopy[locale].title, body: accountCopy[locale].accessDenied }
+    : errorCardText(t.assistant.thread, surface)
 
   return (
     <>
@@ -770,7 +775,7 @@ const ScheduledRetryAction: FC<{ resetsAt: number }> = ({ resetsAt }) => {
 }
 
 const ErrorRecoveryActions: FC = () => {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const copy = t.assistant.thread
   const surface = useErrorSurface()
   const errorText = useErrorText()
@@ -790,6 +795,7 @@ const ErrorRecoveryActions: FC = () => {
 
   // One table decides which buttons this failure gets (lib/error-surface.ts).
   const plan = errorRecoveryPlan(surface)
+  const synapsekAccountRefusal = isSynapsekAccountRefusal(surface)
 
   // An expired/revoked OAuth grant (HTTP 401 on nous / openai-codex / ...):
   // the one-click fix is re-running that provider's sign-in, which the
@@ -887,7 +893,10 @@ const ErrorRecoveryActions: FC = () => {
           {copy.errorStartNewSession}
         </button>
       )}
-      {plan.signInAgain && isOAuthReauthSurface(surface) && (
+      {synapsekAccountRefusal && inRouter && (
+        <SettingsLinkAction label={accountCopy[locale].title} to={`${SETTINGS_ROUTE}?tab=billing`} />
+      )}
+      {!synapsekAccountRefusal && plan.signInAgain && isOAuthReauthSurface(surface) && (
         <button className="aui-error-action" onClick={signInAgain} type="button">
           <KeyRound className="size-3" />
           {copy.errorSignInAgain(surface.providerLabel || surface.provider)}
@@ -899,7 +908,7 @@ const ErrorRecoveryActions: FC = () => {
           {copy.errorSignInFreeTier}
         </button>
       )}
-      {plan.updateApiKey && inRouter && (
+      {!synapsekAccountRefusal && plan.updateApiKey && inRouter && (
         <SettingsLinkAction
           icon={<KeyRound className="size-3" />}
           label={copy.errorUpdateApiKey}

@@ -44,7 +44,11 @@ function isolatedEnv(home: string, hermesHome: string): Record<string, string> {
     PATH: process.env.PATH ?? '',
     HOME: home,
     USERPROFILE: home,
+    APPDATA: path.join(home, 'appdata'),
+    LOCALAPPDATA: path.join(home, 'localappdata'),
+    HEBRI_HOME: hermesHome,
     HERMES_HOME: hermesHome,
+    HERMES_DESKTOP_ISOLATED_BACKEND: '1',
     PYTHONPATH: REPO_ROOT,
     PYTHONNOUSERSITE: '1',
     PYTHONDONTWRITEBYTECODE: '1',
@@ -55,7 +59,7 @@ function isolatedEnv(home: string, hermesHome: string): Record<string, string> {
     ELECTRON_OZONE_PLATFORM_HINT: 'x11'
   }
 
-  for (const key of ['DISPLAY', 'XAUTHORITY', 'TEST_WORKER_INDEX', 'SYSTEMROOT', 'WINDIR']) {
+  for (const key of ['DISPLAY', 'XAUTHORITY', 'TEST_WORKER_INDEX', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR']) {
     if (process.env[key]) {
       env[key] = process.env[key]!
     }
@@ -243,11 +247,9 @@ async function selectGateway(page: Page, id: string, label: string, profile: str
   const group = gatewayGroup(page, id)
   await expect(group).toBeVisible({ timeout: 60_000 })
   await group.getByRole('button', { name: `${profile} · ${label}`, exact: true }).click()
-  await expect(page.getByRole('button', { name: /^Registered gateways: / })).toHaveAttribute(
-    'aria-label',
-    `Registered gateways: ${label}`,
-    { timeout: 90_000 }
-  )
+  await expect(
+    page.locator('[data-slot="statusbar"]').getByRole('button', { name: /^Registered gateways: / })
+  ).toHaveAttribute('aria-label', `Registered gateways: ${label}`, { timeout: 90_000 })
   await expect(group).toHaveAttribute('data-active', 'true')
   await expect(group.getByRole('button', { name: profile, exact: true })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('[data-slot="statusbar"]').getByText('ready', { exact: true })).toBeVisible({
@@ -436,6 +438,12 @@ test('Settings provider setup stays on its gateway/profile across A → B → A'
     }
 
     fs.writeFileSync(test.info().outputPath('setup-wire.json'), JSON.stringify(receipts, null, 2))
+    const desktopLog = path.join(sandbox.hermesHome, 'logs', 'desktop.log')
+
+    if (fs.existsSync(desktopLog)) {
+      await test.info().attach('desktop-log', { path: desktopLog, contentType: 'text/plain' })
+    }
+
     await test
       .info()
       .attach('setup-wire', { path: test.info().outputPath('setup-wire.json'), contentType: 'application/json' })

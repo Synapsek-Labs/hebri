@@ -1,8 +1,8 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 
-import { gate, startScriptedProvider } from './core/provider'
 import { recordWebSockets, routePrimaryWebSocket, startTcpProxy } from './core/harness'
+import { gate, startScriptedProvider } from './core/provider'
 import {
   buildAppEnv,
   createSandbox,
@@ -19,6 +19,7 @@ test('narrow window, concurrent chats, cancellation and native restart retain us
   const sandbox = createSandbox('lab-reliability')
   writeMockProviderConfig(sandbox.hermesHome, provider.url, undefined, 'approvals:\n  mode: manual\n')
   writeEnvFile(sandbox.hermesHome)
+
   const env = buildAppEnv(sandbox, {
     USERPROFILE: sandbox.root,
     APPDATA: path.join(sandbox.root, 'appdata'),
@@ -28,9 +29,11 @@ test('narrow window, concurrent chats, cancellation and native restart retain us
     HERMES_DESKTOP_DEV_SERVER: '',
     HERMES_DESKTOP_PYTHON: process.env.HERMES_DESKTOP_PYTHON ?? ''
   })
+
   let { app, page } = await launchDesktop(env)
   const hold = gate()
   let proxy: Awaited<ReturnType<typeof startTcpProxy>> | undefined
+
   try {
     await waitForAppReady({ app, page, sandbox, cleanup: async () => {} }, 120_000)
     await app.evaluate(({ BrowserWindow }) => {
@@ -69,6 +72,7 @@ test('narrow window, concurrent chats, cancellation and native restart retain us
     }, firstRoute)
     await expect(page.getByText('FIRST_CHAT_START FIRST_CHAT_FINISHED', { exact: true })).toBeVisible()
     await expect(page.getByText('SECOND_CHAT_FINISHED', { exact: true })).toHaveCount(0)
+
     const clippedButtons = await page
       .locator('form button:visible')
       .evaluateAll(buttons =>
@@ -76,6 +80,7 @@ test('narrow window, concurrent chats, cancellation and native restart retain us
           .filter(button => button.scrollWidth > button.clientWidth + 2)
           .map(button => button.getAttribute('aria-label'))
       )
+
     expect(clippedButtons).toEqual([])
     await page.screenshot({ path: test.info().outputPath('narrow-completed.png') })
 
@@ -165,6 +170,7 @@ test('narrow window, concurrent chats, cancellation and native restart retain us
     await expect(page.getByText('BEFORE_NETWORK_DROP AFTER_NETWORK_RECOVERY', { exact: true })).toBeVisible({
       timeout: 30_000
     })
+
     for (const width of [640, 900, 1280]) {
       await app.evaluate(({ BrowserWindow }, width) => {
         BrowserWindow.getAllWindows()[0]!.setSize(width, 760)
@@ -187,6 +193,12 @@ test('narrow window, concurrent chats, cancellation and native restart retain us
     }
   } finally {
     hold.open()
+    const desktopLog = path.join(sandbox.hermesHome, 'logs', 'desktop.log')
+
+    if (fs.existsSync(desktopLog)) {
+      await test.info().attach('desktop-log', { path: desktopLog, contentType: 'text/plain' })
+    }
+
     await app.close().catch(() => undefined)
     await proxy?.close()
     await provider.close()

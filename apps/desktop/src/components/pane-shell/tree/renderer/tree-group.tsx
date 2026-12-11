@@ -14,6 +14,7 @@ import { type CSSProperties, Fragment, type ReactNode, type RefObject, useEffect
 
 import { TITLEBAR_DRAG_HANDLE_WIDTH, TITLEBAR_HEIGHT } from '@/app/shell/titlebar'
 import { ActionsContextMenu, type MenuKit, renderActionItem } from '@/components/ui/actions-menu'
+import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { DecodeText } from '@/components/ui/decode-text'
 import { DROP_SHEET_BLUR_CLASS, DROP_SHEET_CLASS } from '@/components/ui/drop-affordance'
@@ -40,6 +41,7 @@ import { hiddenPaneProps, PaneGroupContext, PaneLifecycleContext, PaneVisibleCon
 import {
   $workspaceMode,
   $workspaceOwnerKey,
+  paneMatchesWorkspace,
   rememberActivePane,
   resolveRememberedActivePane,
   workspaceScopeKey
@@ -285,10 +287,11 @@ export function TreeGroup({
   // shown one (render-side — the tree keeps `active`).
   // Edit mode (in Advanced) forces toggle-hidden panes visible so they can be
   // rearranged (mirrors tree-split's paneGone) — restores itself on exit.
-  const paneShown = (id: string) =>
+  const paneAvailable = (id: string) =>
     Boolean(paneFor(id)) && (revealsHidden || !hiddenPanes.has(id)) && !(narrow && paneChrome(paneFor(id)).collapsible)
 
-  const shown = node.panes.filter(paneShown)
+  const available = node.panes.filter(paneAvailable)
+  const shown = available.filter(id => paneMatchesWorkspace(paneFor(id), workspaceMode, workspaceOwnerKey))
   const memoryKey = workspaceScopeKey(workspaceMode, workspaceOwnerKey)
 
   const activeId = shown.includes(node.active)
@@ -323,9 +326,19 @@ export function TreeGroup({
 
   useEffect(() => {
     if (activeId) {
-      rememberActivePane(memoryKey, activeId)
+      if (isSessionStripPane(activeId)) {
+        rememberActivePane(memoryKey, activeId)
+      }
+
+      // Keyboard commands and close actions must target the pane actually on
+      // screen, not a hidden tab retained by the shared layout tree.
+      if (activeId !== node.active) {
+        activateTreePane(node.id, activeId)
+      }
     }
-  }, [activeId, memoryKey])
+  }, [activeId, memoryKey, node.active, node.id])
+
+  useEffect(() => clearTabSelection(), [memoryKey])
 
   // BOUNDED KEEP-ALIVE: the active pane is visible, a small per-zone LRU stays
   // hot-hidden, and older panes park (unmount). This preserves fast tab
@@ -339,18 +352,20 @@ export function TreeGroup({
     lifecycleRef.current = reconcilePaneLifecycle(lifecycleRef.current, {
       activeId,
       keepAlive: id => Boolean(paneChrome(paneFor(id)).lifecycleKeepAlive),
-      paneIds: shown
+      // Keep the same bounded warm cache across Bit switches; visibility does
+      // not discard a recently used composer's local draft or attachments.
+      paneIds: available
     })
   }
 
   const paneLifecycle = lifecycleRef.current.entries
-  const keptPanes = shown.filter(id => paneLifecycle[id] && paneLifecycle[id].lifecycle !== 'parked')
+  const keptPanes = available.filter(id => paneLifecycle[id] && paneLifecycle[id].lifecycle !== 'parked')
 
   // A parked session pane releases its transcript from the warm cache
   // (#77311): publish which tiles are parked so use-session-state-cache stops
   // treating them as referenced. Cleared on unmount so a zone that goes away
   // never leaves a tile marked parked.
-  const parkedSessionKey = shown
+  const parkedSessionKey = available
     .filter(id => id.startsWith('session-tile:') && paneLifecycle[id]?.lifecycle === 'parked')
     .map(id => id.slice('session-tile:'.length))
     .join('\n')
@@ -802,8 +817,13 @@ export function TreeGroup({
           ))}
           {isEmpty ? (
             <div className="grid h-full place-items-center">
-              {/* Same decode primitive as the CONNECTING boot overlay. */}
-              <DecodeText className="text-(--ui-text-quaternary)" cursor prefix={1} text="HEBRI" />
+              {node.panes.some(isSessionStripPane) && newSessionTabAction ? (
+                <Button onClick={newSessionTabAction} variant="outline">
+                  {t.zones.newSessionTab}
+                </Button>
+              ) : (
+                <DecodeText className="text-(--ui-text-quaternary)" cursor prefix={1} text="HEBRI" />
+              )}
             </div>
           ) : (
             inlinePanes.map(paneId => {

@@ -21,7 +21,7 @@ test('unfinished provider setup returns after reload and app restart', async () 
     await page.keyboard.press('Tab')
     await expect(choice).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('button', { name: 'Sign in with Synapsek', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Sign in and use Synapsek Auto', exact: true })).toBeVisible()
     await expect(page.getByText('New to Synapsek?', { exact: false })).toBeVisible()
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))

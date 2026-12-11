@@ -26,7 +26,34 @@ afterEach(() => {
 })
 
 describe('Synapsek account controls', () => {
-  it.each([true, false])('welcome requires explicit activation and account access: %s', async enabled => {
+  it('does not apply a late sign-in to a different Bit', async () => {
+    let finish!: (value: any) => void
+    const bridge = vi.fn((operation: string) => operation === 'signIn'
+      ? new Promise<any>(resolve => { finish = resolve })
+      : Promise.resolve({ ok: true, value: { state: 'signed_out' } }))
+    window.hermesDesktop = { ...previous, synapsekAccount: bridge } as NonNullable<typeof window.hermesDesktop>
+    const onReady = vi.fn(async () => {})
+    const ui = render(<SynapsekAccountSettings onboarding={{ scope: { connectionId: null, profile: 'alpha' }, onReady }} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in and use Synapsek Auto' }))
+    ui.rerender(<SynapsekAccountSettings onboarding={{ scope: { connectionId: null, profile: 'beta' }, onReady }} />)
+    finish({ ok: true, value: { state: 'signed_in', account: { email: 'fixture@example.com', managedInferenceEnabled: true } } })
+    await screen.findByText('fixture@example.com')
+    expect(setMainModelAssignment).not.toHaveBeenCalled()
+    expect(onReady).not.toHaveBeenCalled()
+  })
+  it('finishes explicit onboarding without a second model-selection click', async () => {
+    const bridge = vi.fn(async (operation: string) => ({ ok: true as const, value: operation === 'status'
+      ? { state: 'signed_out' as const }
+      : { state: 'signed_in' as const, account: { userId: 'welcome-user', managedInferenceEnabled: true } } }))
+    window.hermesDesktop = { ...previous, synapsekAccount: bridge } as NonNullable<typeof window.hermesDesktop>
+    const onReady = vi.fn(async () => {})
+    render(<SynapsekAccountSettings onboarding={{ scope: { connectionId: null, profile: 'welcome-profile' }, onReady }} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in and use Synapsek Auto' }))
+    await waitFor(() => expect(onReady).toHaveBeenCalledOnce())
+    expect(setMainModelAssignment).toHaveBeenCalledExactlyOnceWith(
+      { provider: 'synapsek', model: 'synapsek-auto' }, { connectionId: null, profile: 'welcome-profile' })
+  })
+  it.each([true, false])('welcome connects and activates only with explicit Auto intent and account access: %s', async enabled => {
     const bridge = vi.fn(async (operation: string) => ({
       ok: true as const,
       value:
@@ -43,19 +70,18 @@ describe('Synapsek account controls', () => {
     render(
       <SynapsekAccountSettings onboarding={{ scope: { connectionId: null, profile: 'welcome-profile' }, onReady }} />
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Sign in with Synapsek' }))
+    if (enabled) vi.mocked(setMainModelAssignment).mockRejectedValueOnce(new Error('connection interrupted'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign in and use Synapsek Auto' }))
     await screen.findByText('welcome@example.com')
-    expect(setMainModelAssignment).not.toHaveBeenCalled()
     expect(onReady).not.toHaveBeenCalled()
 
     if (!enabled) {
+      expect(setMainModelAssignment).not.toHaveBeenCalled()
       expect(screen.queryByRole('button', { name: 'Start chatting' })).toBeNull()
 
       return
     }
 
-    vi.mocked(setMainModelAssignment).mockRejectedValueOnce(new Error('connection interrupted'))
-    fireEvent.click(screen.getByRole('button', { name: 'Start chatting' }))
     await screen.findByRole('alert')
     expect(onReady).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Start chatting' }))

@@ -450,6 +450,7 @@ export function synapsekBrowserLogin(
 
 export class SynapsekAccount {
   private tokens: Tokens | null = null
+  private validatedIdentity: string | null = null
   private pendingRotation: { previous: SavedAccount; saved: SavedAccount; tokens: Tokens } | null = null
   private queue: Promise<unknown> = Promise.resolve()
   constructor(
@@ -502,6 +503,9 @@ export class SynapsekAccount {
       throw new AccountError('credential_save_failed')
     }
     this.tokens = pending.tokens
+    // A successful refresh is not yet a verified account identity. If the
+    // subsequent snapshot fails/mismatches, no warm request may reuse it.
+    this.validatedIdentity = null
     this.pendingRotation = null
   }
   private async rotate(saved: SavedAccount, config: AccountConfig) {
@@ -573,45 +577,52 @@ export class SynapsekAccount {
 
     throw new AccountError('sign_in_timed_out')
   }
+  private identity(saved: SavedAccount) {
+    return JSON.stringify([saved.appOrigin, saved.issuer, saved.clientId, saved.userId])
+  }
   status(): Promise<SynapsekAccountView> {
-    return this.exclusive(async () => {
-      this.persistRotation()
-      const saved = loadAccount(this.storage)
+    return this.exclusive(() => this.statusUnlocked())
+  }
+  // Called only while holding the account lock. Explicit account refreshes
+  // always read the authoritative snapshot; inference does not need that view.
+  private async statusUnlocked(): Promise<SynapsekAccountView> {
+    this.persistRotation()
+    const saved = loadAccount(this.storage)
 
-      if (!saved || this.tokens?.refreshToken !== saved.refreshToken) {
-        this.tokens = null
-      }
+    if (!saved || this.tokens?.refreshToken !== saved.refreshToken) {
+      this.tokens = null
+    }
 
-      if (!saved) {
-        return { state: 'signed_out' }
-      }
+    if (!saved) {
+      return { state: 'signed_out' }
+    }
 
-      if (saved.appOrigin !== this.origin) {
-        throw new AccountError('reauthentication_required')
-      }
+    if (saved.appOrigin !== this.origin) {
+      throw new AccountError('reauthentication_required')
+    }
 
-      const config = await this.config()
+    const config = await this.config()
 
-      if (saved.issuer !== config.issuer || saved.clientId !== config.clientId) {
-        throw new AccountError('reauthentication_required')
-      }
+    if (saved.issuer !== config.issuer || saved.clientId !== config.clientId) {
+      throw new AccountError('reauthentication_required')
+    }
 
-      let tokens = this.tokens
+    let tokens = this.tokens
 
-      if (!tokens || tokens.expiresAt < Date.now() + 60_000) {
-        tokens = await this.rotate(saved, config)
-      }
+    if (!tokens || tokens.expiresAt < Date.now() + 60_000) {
+      tokens = await this.rotate(saved, config)
+    }
 
-      const account = await this.snapshot(tokens)
+    const account = await this.snapshot(tokens)
 
-      if (account.userId !== saved.userId) {
-        throw new AccountError('account_mismatch')
-      }
+    if (account.userId !== saved.userId) {
+      throw new AccountError('account_mismatch')
+    }
 
-      this.tokens = tokens
+    this.tokens = tokens
+    this.validatedIdentity = this.identity(saved)
 
-      return { state: 'signed_in', account }
-    })
+    return { state: 'signed_in', account }
   }
   signIn(): Promise<SynapsekAccountView> {
     return this.exclusive(async () => {
@@ -854,30 +865,45 @@ export class SynapsekAccount {
   }
   async managedRequest(action: 'models' | 'completion', body?: unknown, requestId?: string, expectedUserId?: string, signal?: AbortSignal) {
     signal?.throwIfAborted()
-    const view = await this.status()
 
     const init = await this.exclusive(async () => {
-      const saved = loadAccount(this.storage)
+      this.persistRotation()
+      let saved = loadAccount(this.storage)
 
       if (saved && expectedUserId && saved.userId !== expectedUserId) {
         throw new AccountError('restart_after_account_switch')
       }
 
-      if (
-        !saved ||
-        !this.tokens ||
-        view.state !== 'signed_in' ||
-        view.account?.userId !== saved.userId ||
-        !view.account.managedInferenceEnabled
-      ) {
+      if (!saved) {
         throw new AccountError('inference_not_enabled')
       }
+      // Reuse only a still-valid credential whose protected identity was
+      // verified in this process. Rotation/account changes require validation.
+      // The completion endpoint checks current consent, plan, revocation and
+      // budget on EVERY call; a cached account view never authorizes spending.
+      if (!this.tokens || this.tokens.refreshToken !== saved.refreshToken ||
+        this.tokens.expiresAt < Date.now() + 60_000 ||
+        this.validatedIdentity !== this.identity(saved)) {
+        const view = await this.statusUnlocked()
+        saved = loadAccount(this.storage)
+        if (view.state !== 'signed_in' || !saved || view.account?.userId !== saved.userId) {
+          throw new AccountError('inference_not_enabled')
+        }
+      }
+      if (expectedUserId && saved.userId !== expectedUserId) {
+        throw new AccountError('restart_after_account_switch')
+      }
+      if (!this.tokens || this.tokens.refreshToken !== saved.refreshToken ||
+        this.validatedIdentity !== this.identity(saved)) {
+        throw new AccountError('account_mismatch')
+      }
+      signal?.throwIfAborted()
 
       return {
         signal,
         method: action === 'models' ? 'GET' : 'POST',
         headers: {
-          Authorization: `Bearer ${this.tokens.accessToken}`,
+          Authorization: `Bearer ${this.tokens!.accessToken}`,
           'Content-Type': 'application/json',
           ...(requestId ? { 'Idempotency-Key': requestId } : {})
         },

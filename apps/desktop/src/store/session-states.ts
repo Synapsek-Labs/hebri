@@ -30,7 +30,11 @@ import {
   noteActiveTreeGroup,
   revealTreePane
 } from '@/components/pane-shell/tree/store'
-import { resolveRememberedActivePane, workspaceScopeKey } from '@/components/pane-shell/workspace-scope'
+import {
+  resolveRememberedActivePane,
+  workspaceScopeKey,
+  workspaceScopeMatches
+} from '@/components/pane-shell/workspace-scope'
 import type { WorkspaceMode } from '@/contrib/types'
 import { dropHelpForProfile, migrateHelpForProfile } from '@/lib/help-storage'
 import { stableArray } from '@/lib/stable-array'
@@ -1368,7 +1372,8 @@ function rememberBotChatScope(storedSessionId: string, scope: SessionTileWorkspa
   const { [storedSessionId]: previous, ...rest } = $botChatScopes.get()
 
   const changed = isBotChat
-    ? previous?.workspaceOwnerKey !== scope.workspaceOwnerKey || previous?.workspaceTabTitle !== scope.workspaceTabTitle ||
+    ? previous?.workspaceOwnerKey !== scope.workspaceOwnerKey ||
+      previous?.workspaceTabTitle !== scope.workspaceTabTitle ||
       previous?.ownerProfile !== scope.ownerProfile ||
       previous?.ownerRoute?.connectionId !== scope.ownerRoute?.connectionId ||
       previous?.ownerRoute?.profile !== scope.ownerRoute?.profile ||
@@ -1802,7 +1807,13 @@ export function nextSessionTileForWorkspace(): null | string {
     return null
   }
 
-  const tiles = $sessionTiles.get()
+  const tiles = $sessionTiles.get().filter(tile =>
+    workspaceScopeMatches({
+      workspaceMode: tile.workspaceMode ?? 'sessions',
+      workspaceOwnerKey: tile.workspaceOwnerKey
+    })
+  )
+
   const idx = group.panes.indexOf('workspace')
   // After the workspace tab first, then the ones before it (nearest-out).
   const ordered = [...group.panes.slice(idx + 1), ...group.panes.slice(0, idx).reverse()]
@@ -2075,7 +2086,18 @@ export function closeAllOpenSessionTiles(paneId: string): void {
 
   for (const id of panes) {
     if (id.startsWith(TILE_PANE_PREFIX)) {
-      closeSessionTile(id.slice(TILE_PANE_PREFIX.length))
+      const storedId = id.slice(TILE_PANE_PREFIX.length)
+      const tile = $sessionTiles.get().find(item => item.storedSessionId === storedId)
+
+      if (
+        tile &&
+        workspaceScopeMatches({
+          workspaceMode: tile.workspaceMode ?? 'sessions',
+          workspaceOwnerKey: tile.workspaceOwnerKey
+        })
+      ) {
+        closeSessionTile(storedId)
+      }
     }
   }
 }

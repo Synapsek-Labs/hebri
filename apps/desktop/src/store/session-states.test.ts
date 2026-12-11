@@ -648,11 +648,12 @@ describe('focusWorkspaceOwnerSessionTile', () => {
 
 describe('closeAllOpenSessionTiles persists Bot Mode Close All (#94137)', () => {
   afterEach(() => {
+    setWorkspaceScope('sessions')
     $activeGatewayProfile.set('default')
     $layoutTree.set(null)
     $sessionTiles.set([])
   })
-  it('drops persisted bot tiles so a roster/profile rehydrate cannot restore them', () => {
+  it('closes only the selected Bit, preserving other Bits across profile rehydration', () => {
     openSessionTile('chat-a', 'center', 'workspace', undefined, {
       workspaceMode: 'bots',
       workspaceOwnerKey: 'bot:a'
@@ -662,13 +663,17 @@ describe('closeAllOpenSessionTiles persists Bot Mode Close All (#94137)', () => 
       workspaceOwnerKey: 'bot:b'
     })
     $layoutTree.set(group(['workspace', tilePane('chat-a'), tilePane('chat-b')], { active: 'workspace', id: 'main' }))
+    setWorkspaceScope('bots', 'bot:a')
     closeAllOpenSessionTiles('workspace')
-    expect($sessionTiles.get()).toEqual([])
+    expect($sessionTiles.get().map(tile => tile.storedSessionId)).toEqual(['chat-b'])
     // Profile swap re-reads the shared Bot bucket. Close All must have
     // emptied it, not only dismissed the tree panes.
     $activeGatewayProfile.set('other-profile')
-    expect($sessionTiles.get()).toEqual([])
+    expect($sessionTiles.get().map(tile => tile.storedSessionId)).toEqual(['chat-b'])
     $activeGatewayProfile.set('default')
+    expect($sessionTiles.get().map(tile => tile.storedSessionId)).toEqual(['chat-b'])
+    setWorkspaceScope('bots', 'bot:b')
+    closeAllOpenSessionTiles('workspace')
     expect($sessionTiles.get()).toEqual([])
   })
   it('leaves session tiles stacked in a different zone open', () => {
@@ -999,8 +1004,21 @@ describe('selectionHomesToWorkspace', () => {
 
 describe('nextSessionTileForWorkspace (⌘W promotion source)', () => {
   afterEach(() => {
+    setWorkspaceScope('sessions')
     $layoutTree.set(null)
     $sessionTiles.set([])
+  })
+
+  it('never promotes another Bit when closing the main chat', () => {
+    $layoutTree.set(group(['workspace', tilePane('b'), tilePane('a')], { active: 'workspace', id: 'main' }))
+    $sessionTiles.set([
+      { ...tile('b'), workspaceMode: 'bots', workspaceOwnerKey: 'bot:b' },
+      { ...tile('a'), workspaceMode: 'bots', workspaceOwnerKey: 'bot:a' }
+    ])
+    setWorkspaceScope('bots', 'bot:a')
+    expect(nextSessionTileForWorkspace()).toBe('a')
+    setWorkspaceScope('sessions')
+    expect(nextSessionTileForWorkspace()).toBeNull()
   })
 
   it('prefers a tile stacked WITH the workspace tab (nearest-out)', () => {

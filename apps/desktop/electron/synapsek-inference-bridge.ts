@@ -102,8 +102,8 @@ export async function startSynapsekInferenceBridge(account: ManagedAccount) {
         }
       }
 
-      // Pin this runtime once. managedRequest revalidates status AND the pinned
-      // owner on every call; a second status round-trip here adds no protection.
+      // Pin this runtime once. managedRequest verifies the protected credential
+      // and pinned owner; the server validates current access on every call.
       if (!owner || connector) {
         const view = await account.status()
         if (view.state !== 'signed_in' || !view.account) {

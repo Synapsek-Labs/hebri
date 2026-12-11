@@ -292,7 +292,7 @@ def _cmd_telemetry(args: argparse.Namespace) -> int:
 def _install_sidecar() -> int:
     npm = shutil.which("npm") or "npm"
     if not shutil.which(npm):
-        print("npm is not on PATH. Install Node.js 18+ (https://nodejs.org/) and re-run.", file=sys.stderr)
+        print("npm is not on PATH. Install Node.js 20.19+ (https://nodejs.org/) and re-run.", file=sys.stderr)
         return 1
     # spectrum-ts is pinned exactly (the SDK ships breaking majors); upgrades are deliberate —
     # never `@latest` (see README "Upgrading spectrum-ts"). `npm ci` installs the lockfile

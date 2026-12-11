@@ -4,8 +4,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { registry } from '@/contrib/registry'
 import { stubResizeObserver } from '@/test/jsdom'
 
+import { setWorkspaceScope } from '../../workspace-scope'
 import { group, split } from '../model'
-import { $hiddenTreePanes, $layoutTree } from '../store'
+import { $hiddenTreePanes, $layoutTree, $newSessionTabAction } from '../store'
 
 import { subtreeGone, type TrackContext } from './track-model'
 import { TreeSplit } from './tree-split'
@@ -41,6 +42,8 @@ afterEach(() => {
   cleanup()
   $hiddenTreePanes.set(new Set())
   $layoutTree.set(null)
+  $newSessionTabAction.set(null)
+  setWorkspaceScope('sessions')
   disposers.splice(0).forEach(dispose => dispose())
 })
 
@@ -74,6 +77,39 @@ describe('subtreeGone', () => {
 })
 
 describe('the main placement floor in the renderer', () => {
+  it('keeps an empty Bit workspace usable while hiding another Bit in a separate zone', () => {
+    for (const [id, workspaceScope] of [
+      ['workspace', { workspaceMode: 'sessions' }],
+      ['session-tile:a', { workspaceMode: 'bots', workspaceOwnerKey: 'bot:a' }]
+    ] as const) {
+      disposers.push(
+        registry.register({
+          area: 'panes',
+          id,
+          title: id,
+          render: () => null,
+          data: { placement: 'main', workspaceScope }
+        })
+      )
+    }
+
+    const tree = split('row', [
+      group(['sessions'], { id: 'grp-sessions' }),
+      group(['workspace'], { id: 'grp-main' }),
+      group(['session-tile:a'], { id: 'grp-other-bit' })
+    ])
+
+    $layoutTree.set(tree)
+    setWorkspaceScope('bots', 'bot:b')
+    const create = vi.fn()
+    $newSessionTabAction.set(create)
+    const view = render(<TreeSplit node={tree} root rootRow />)
+    expect(zoneWrapper('grp-main')!.style.display).not.toBe('none')
+    expect(zoneWrapper('grp-other-bit')!.style.display).toBe('none')
+    view.getByRole('button', { name: 'New session tab' }).click()
+    expect(create).toHaveBeenCalledOnce()
+  })
+
   it('renders the main zone with every main tab hidden, and leaves tool zones absorbable', () => {
     const tree = split('row', [
       group(['sessions'], { id: 'grp-sessions' }),

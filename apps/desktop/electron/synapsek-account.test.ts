@@ -125,24 +125,77 @@ function fileStore() {
 }
 
 describe('Synapsek native account', () => {
-  it('revalidates inference consent and the pinned runtime owner before every model request', async () => {
+  it('never treats an unverified rotated token as a warm authenticated identity', async () => {
+    const { storage } = fileStore()
+    saveAccount(saved, storage)
+    let mismatched = false
+    const json = vi.fn(async (url: string) => {
+      if (url.endsWith('action=config')) return config
+      if (url === config.tokenUrl) return { token_type: 'Bearer', access_token: 'fixture-access', refresh_token: 'fixture-rotated', expires_in: 3600 }
+      return { ...snapshot(mismatched ? client : user), managedInferenceEnabled: true }
+    })
+    const account = new SynapsekAccount(origin, storage, async () => {}, json)
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ choices: [] }))
+    try {
+      await account.managedRequest('completion', {}, 'first', user)
+      saveAccount({ ...loadAccount(storage)!, refreshToken: 'replacement-refresh' }, storage)
+      mismatched = true
+      await expect(account.managedRequest('completion', {}, 'second', user)).rejects.toThrow('account_mismatch')
+      await expect(account.managedRequest('completion', {}, 'third', user)).rejects.toThrow('account_mismatch')
+      expect(request).toHaveBeenCalledOnce()
+    } finally { request.mockRestore() }
+  })
+  it('revalidates rotated credentials and rejects identity replacement before a warm request', async () => {
+    const { storage } = fileStore()
+    saveAccount(saved, storage)
+    let rotations = 0
+    const json = vi.fn(async (url: string) => {
+      if (url.endsWith('action=config')) return config
+      if (url === config.tokenUrl) return { token_type: 'Bearer', access_token: `access-${++rotations}`, refresh_token: `refresh-${rotations}`, expires_in: 3600 }
+      return { ...snapshot(), managedInferenceEnabled: true }
+    })
+    const account = new SynapsekAccount(origin, storage, async () => {}, json)
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ choices: [] }))
+    try {
+      await account.managedRequest('completion', {}, 'first', user)
+      saveAccount({ ...loadAccount(storage)!, refreshToken: 'rotated-by-another-helper' }, storage)
+      await account.managedRequest('completion', {}, 'second', user)
+      expect(rotations).toBe(2)
+      expect(new Headers(request.mock.calls[1][1]?.headers).get('Authorization')).toBe('Bearer access-2')
+      saveAccount({ ...loadAccount(storage)!, clientId: user }, storage)
+      await expect(account.managedRequest('completion', {}, 'third', user)).rejects.toThrow('reauthentication_required')
+      expect(request).toHaveBeenCalledTimes(2)
+    } finally { request.mockRestore() }
+  })
+  it('uses one completion request per warm turn, keeping owner checks and server consent authoritative', async () => {
     const { storage } = fileStore()
     saveAccount(saved, storage)
     let enabled = true
-    const account = new SynapsekAccount(origin, storage, async () => {}, async url => {
+    const json = vi.fn(async (url: string) => {
       if (url.endsWith('action=config')) return config
       if (url === config.tokenUrl) return { token_type: 'Bearer', access_token: 'test-access', refresh_token: 'rotated', expires_in: 3600 }
       return { ...snapshot(), managedInferenceEnabled: enabled }
     })
-    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ choices: [] }))
+    const account = new SynapsekAccount(origin, storage, async () => {}, json)
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => enabled
+      ? Response.json({ choices: [] })
+      : Response.json({ code: 'inference_not_enabled' }, { status: 403 }))
     try {
       await expect(account.managedRequest('completion', {}, 'fixture', client)).rejects.toThrow('restart_after_account_switch')
       expect(request).not.toHaveBeenCalled()
       await account.managedRequest('completion', {}, 'fixture', user)
       expect(request).toHaveBeenCalledOnce()
+      expect(json).toHaveBeenCalledTimes(3) // config, rotate, identity snapshot
+      json.mockClear()
+      await account.managedRequest('completion', {}, 'fixture-2', user)
+      expect(json).not.toHaveBeenCalled()
       enabled = false
       await expect(account.managedRequest('completion', {}, 'fixture', user)).rejects.toThrow('inference_not_enabled')
-      expect(request).toHaveBeenCalledOnce()
+      expect(request).toHaveBeenCalledTimes(3)
+      expect(json).not.toHaveBeenCalled()
+      storage.clear()
+      await expect(account.managedRequest('completion', {}, 'fixture', user)).rejects.toThrow('inference_not_enabled')
+      expect(request).toHaveBeenCalledTimes(3)
     } finally { request.mockRestore() }
   })
   it('can revoke the account while a managed generation is still waiting for its response', async () => {
