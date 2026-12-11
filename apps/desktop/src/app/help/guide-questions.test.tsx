@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { $activeGatewayProfile } from '@/store/profile'
 
-import { GuideMenu, GuideMenuButton } from './guide-menu'
+import { GuideMenu } from './guide-menu'
+import { GuideMenuButton } from './guide-menu-button'
 import { askGuideModel } from './guide-model'
 import { GuideQuestions } from './guide-questions'
 import { HelpStateProvider } from './help-state'
@@ -70,7 +71,10 @@ it('answers the same local question for two sections and remembers the subject o
 it('requires a new decision for each model question and isolates late completions across sections and Bits', async () => {
   let resolveAnswer!: (value: string) => void
   const provider = vi.mocked(askGuideModel).mockImplementation(
-    () => new Promise<string>(resolve => { resolveAnswer = resolve })
+    () =>
+      new Promise<string>(resolve => {
+        resolveAnswer = resolve
+      })
   )
   workspace()
   ask('Can Hebri calibrate thermal spectrometers?')
@@ -80,7 +84,9 @@ it('requires a new decision for each model question and isolates late completion
   fireEvent.click(first)
   await waitFor(() => expect(provider).toHaveBeenCalledTimes(1))
   fireEvent.click(screen.getByRole('link', { name: 'Inspect outputs' }))
-  await act(async () => { resolveAnswer('Delayed Skills result') })
+  await act(async () => {
+    resolveAnswer('Delayed Skills result')
+  })
   expect(log().textContent).not.toContain('Delayed Skills result')
 
   ask('Can Hebri calibrate thermal cameras?')
@@ -89,13 +95,19 @@ it('requires a new decision for each model question and isolates late completion
   fireEvent.click(second)
   await waitFor(() => expect(provider).toHaveBeenCalledTimes(2))
   act(() => $activeGatewayProfile.set('another-bit'))
-  await act(async () => { resolveAnswer('Delayed reply for the previous Bit') })
+  await act(async () => {
+    resolveAnswer('Delayed reply for the previous Bit')
+  })
   expect(log().textContent).not.toContain('Delayed reply')
   expect(log().textContent).not.toContain('thermal cameras')
 })
 
 it('opens questions directly from Guide me and preserves unsent help and chat drafts through dismissal', async () => {
-  workspace(<GuideMenu><GuideMenuButton /></GuideMenu>)
+  workspace(
+    <GuideMenu>
+      <GuideMenuButton />
+    </GuideMenu>
+  )
   fireEvent.click(screen.getByRole('button', { name: 'Guide me' }))
   const dialog = await screen.findByRole('dialog')
   fireEvent.change(await within(dialog).findByRole('textbox', { name: 'Ask about this section' }), {

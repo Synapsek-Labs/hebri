@@ -1,38 +1,15 @@
 import { useStore } from '@nanostores/react'
-import { createContext, lazy, type ReactNode, Suspense, useContext, useRef } from 'react'
+import { lazy, type ReactNode, Suspense, useRef } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
+import { GuideMenuButton, OpenGuide } from './guide-menu-button'
 import { useHelpState } from './help-state'
 import { tutorials } from './tutorial-library'
 import { useTutorial } from './tutorials'
 
 const GuideQuestions = lazy(async () => ({ default: (await import('./guide-questions')).GuideQuestions }))
-const OpenGuide = createContext<((trigger: HTMLButtonElement) => void) | null>(null)
-
-export function GuideMenuButton({ overlay = false }: { overlay?: boolean }) {
-  const open = useContext(OpenGuide)
-  if (!open) {
-    return null
-  }
-
-  return (
-    <Button
-      aria-haspopup="dialog"
-      className={overlay ? undefined : 'in-[body:has([data-guide-overlay])]:hidden'}
-      data-guide-menu=""
-      data-guide-overlay={overlay ? '' : undefined}
-      onClick={event => open(event.currentTarget)}
-      size="sm"
-      type="button"
-      variant="ghost"
-    >
-      <Codicon name="question" /> Guide me
-    </Button>
-  )
-}
 
 export function WalkthroughList({ onChoose }: { onChoose?: (id: string) => void }) {
   const { enabled, progress, start } = useTutorial()
@@ -98,15 +75,19 @@ export function GuideMenu({ children }: { children?: ReactNode }) {
           <DialogContent
             onCloseAutoFocus={event => {
               event.preventDefault()
+
               if (!launching.current) {
                 const visibleOverlay = document.querySelector<HTMLButtonElement>('[data-guide-overlay]')
+
                 const target =
                   visibleOverlay ??
                   (invoker.current?.isConnected
                     ? invoker.current
                     : document.querySelector<HTMLButtonElement>('[data-guide-menu]'))
+
                 target?.focus({ preventScroll: true })
               }
+
               launching.current = false
             }}
           >

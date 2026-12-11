@@ -54,6 +54,10 @@ jobs:
         run: |
           python3 -m venv .venv
           .venv/bin/python -m pip install -e . pytest==9.1.1
+      - name: Validate plugin catalogue and generated desktop entries
+        run: |
+          .venv/bin/python scripts/validate_plugin_catalog.py plugin-catalog
+          .venv/bin/python scripts/build_desktop_plugin_catalog.py --check
       - name: Test standalone account recovery and existing model configurations
         run: >-
           bash scripts/run_tests.sh tests/hermes_cli/test_synapsek_standalone.py

@@ -5,7 +5,7 @@ import type * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
-import { GuideMenuButton } from '@/app/help/guide-menu'
+import { GuideMenuButton } from '@/app/help/guide-menu-button'
 import { PlatformAvatar } from '@/app/messaging/platform-icon'
 import { InterfaceModeControl } from '@/components/interface-mode-control'
 import { Button } from '@/components/ui/button'

@@ -47,7 +47,7 @@ try {
   await window.emulateMedia({ colorScheme: 'dark' })
   const identity = await app.evaluate(({ app }) => ({ name: app.getName(), userData: app.getPath('userData') }))
   if (identity.userData !== env.HERMES_DESKTOP_USER_DATA_DIR) throw new Error('Profile isolation failed')
-  await window.getByRole('button', { name: /choose a provider later/i }).click({ timeout: 60000 })
+  await window.getByRole('button', { name: /^(Set up later|I.ll choose a provider later)$/i }).click({ timeout: 60000 })
   await window.evaluate(() => { window.location.hash = '/settings?tab=about' })
   await window.getByRole('button', { name: 'Setup guide', exact: true }).click()
   await window.getByRole('heading', { name: '1. Connect a model', exact: true }).waitFor({ timeout: 15000 })
@@ -61,7 +61,7 @@ try {
     if (step < 3) await window.getByRole('button', { name: 'Next', exact: true }).click()
   }
   await window.getByRole('button', { name: /^(Choose a model|Done)$/ }).click()
-  const chooseLater = window.getByRole('button', { name: /choose a provider later/i })
+  const chooseLater = window.getByRole('button', { name: /^(Set up later|I.ll choose a provider later)$/i })
   if (await chooseLater.count()) await chooseLater.click()
   if (capture) {
     const output = path.join(repo, 'apps/desktop/public/getting-started')
@@ -103,15 +103,16 @@ try {
   await window.getByRole('button', { name: 'Setup guide', exact: true }).click()
   await window.getByRole('button', { name: 'Skip guide', exact: true }).click()
   await window.reload()
+  await window.getByRole('button', { name: /^(Set up later|I.ll choose a provider later)$/i }).click({ timeout: 30000 })
   await window.getByRole('button', { name: 'Setup guide', exact: true }).waitFor({ timeout: 30000 })
-  if (await window.getByRole('heading', { name: '1. Connect a model', exact: true }).count()) throw new Error('Dismissal did not persist')
+  if (await window.getByRole('heading', { name: '1. Connect a model', exact: true }).count()) throw new Error('Guide reopened without a request')
   console.log(JSON.stringify({ root, identity, capture, result: 'PASS' }, null, 2))
 } catch (error) {
   if (app) {
     const window = await app.firstWindow()
     await window.screenshot({ path: path.join(root, 'failure.png') }).catch(() => {})
     console.error((await window.locator('body').innerText().catch(() => '')).slice(0, 6000))
-    console.error(await window.evaluate(() => ({ url: location.href, guide: localStorage.getItem('hebri.desktop.getting-started.v1'), configured: localStorage.getItem('hermes-desktop-onboarded-v1'), skipped: localStorage.getItem('hermes-onboarding-skipped-v1'), guest: window.hermesDesktop?.guestOnboardingEnabled })))
+    console.error(await window.evaluate(() => ({ url: location.href, configured: localStorage.getItem('hermes-desktop-onboarded-v1'), skipped: localStorage.getItem('hermes-onboarding-skipped-v1'), guest: window.hermesDesktop?.guestOnboardingEnabled })))
   }
   console.error('Artifacts:', root)
   throw error

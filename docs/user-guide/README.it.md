@@ -72,7 +72,7 @@ Apri **Gateways → Dispositivi Hebri** su entrambi i computer, con Hebri aperto
 3. Abilita la condivisione e inserisci un indirizzo IPv4 privato raggiungibile dall'altro computer.
 4. Crea un invito valido cinque minuti e condividilo privatamente. Incollalo sull'altro computer e richiedi l'associazione.
 5. Confronta il codice sui due schermi prima di approvare. **Approva assistenza** consente compiti; **Approva solo stato** non li consente.
-6. Verifica l'approvazione e prova un piccolo compito con **Chiedi al dispositivo**. Per permettere agli agenti di chiedere aiuto abilita il gruppo di strumenti **Devices** in **Tools & connections** e avvia una nuova chat.
+6. Verifica l'approvazione e prova un piccolo compito con **Chiedi al dispositivo**. Per permettere agli agenti di chiedere aiuto abilita il gruppo di strumenti **Devices** in **Skills & apps** e avvia una nuova chat.
 
 Per reti diverse scegli **Remoto tramite VPN privata** e segui la guida Tailscale su entrambi. Serve un account Tailscale separato: Hebri ti guida, ma non lo crea automaticamente. I dispositivi remoti usano l'invito e non compaiono nelle vicinanze. Sospendi la condivisione o revoca l'associazione quando non serve più.
 

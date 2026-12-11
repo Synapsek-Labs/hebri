@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { gettingStartedCopy } from '@/i18n/getting-started-copy'
@@ -17,7 +17,7 @@ afterEach(() => {
 })
 
 describe('Getting started', () => {
-  it('does not interrupt a configured runtime with an automatic guide', () => {
+  it('does not interrupt a configured runtime with an automatic guide', async () => {
     $desktopOnboarding.set({
       ...initialOnboarding,
       configured: true,
@@ -26,7 +26,9 @@ describe('Getting started', () => {
       providers: []
     })
     const requestGateway = async () => ({ ok: true, provider_configured: true }) as never
-    render(<DesktopOnboardingOverlay enabled profile="" requestGateway={requestGateway} />)
+    await act(async () => {
+      render(<DesktopOnboardingOverlay enabled profile="" requestGateway={requestGateway} />)
+    })
     expect(screen.queryByRole('heading', { name: gettingStartedCopy.en.steps[0].title })).toBeNull()
     expect(screen.queryByText('Welcome to Hebri')).toBeNull()
     expect($desktopOnboarding.get().configured).toBe(true)

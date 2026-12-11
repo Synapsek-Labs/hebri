@@ -5,12 +5,11 @@ The guide opens explicitly from About and does not interrupt the production prov
 ## Content ownership
 
 - `apps/desktop/src/components/onboarding/getting-started.tsx`: four deterministic pages and replay dialog.
-- `apps/desktop/src/store/getting-started.ts`: installation-wide seen preference. Existing configured/skipped installations are not forced through the new introduction.
 - `apps/desktop/src/i18n/getting-started-copy.ts`: all ten registered locales. Screenshots are English examples, explicitly identified in each translation.
 - `apps/desktop/public/getting-started/`: actual desktop screenshots shared by the bundled guide and these docs.
 - `README.md` and `README.it.md` in this directory: English and Italian user instructions.
 
-Retain the existing provider picker, credential validation, OAuth polling and profile routing. Dismissal only records a presentation preference. It never selects a provider, enables sharing, changes permissions or submits an agent task. Existing `hermes_*` compatibility keys and modules remain intact.
+Retain the existing provider picker, credential validation, OAuth polling and profile routing. Dismissal only closes the guide. It never selects a provider, enables sharing, changes permissions or submits an agent task. Existing `hermes_*` compatibility keys and modules remain intact.
 
 ## Reproduce screenshots and validate
 

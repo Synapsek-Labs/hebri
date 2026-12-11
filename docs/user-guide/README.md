@@ -45,7 +45,7 @@ Connecting an account does not unlock every model. Availability depends on the p
 4. Close Settings and open the model selector beside the chat composer. Select an available OpenRouter model.
 5. Send one short test message. If it fails, check the error and your OpenRouter credits/model access before retrying.
 
-The first-run picker also has **I'll choose a provider later**. This lets you explore the app; sending a model task still requires a working connection.
+The first-run picker also has **Set up later**. This lets you explore the app; sending a model task still requires a working connection. Hebri asks again on a later launch if no provider is configured.
 
 ### Local models
 
@@ -99,7 +99,7 @@ For two computers on the same network:
 4. Enable device sharing, enter a reachable private IPv4 address and create a **five-minute invite** on the helper computer.
 5. Share the invite privately, paste it on the other computer and request pairing. Compare the code on both screens before approving.
 6. Choose **Approve assistance** for model help; **Approve status only** does not allow tasks. Check approval and try a small task using **Ask device**.
-7. To let agents request help, enable the **Devices** toolset in **Tools & connections** and start a new chat.
+7. To let agents request help, enable the **Devices** toolset in **Skills & apps** and start a new chat.
 
 For different networks, select **Remote over private VPN** and follow **Set up a remote connection** on both computers. The first implementation guides you through Tailscale installation, sign-in and connection checks; it does not silently create a VPN account. Tailscale has its own account and network permissions. Remote devices pair by invite and do not appear in Nearby. Use **Pause sharing** or **Revoke** when access is no longer needed.
 
