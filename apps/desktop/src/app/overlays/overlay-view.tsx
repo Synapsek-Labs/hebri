@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useEffect } from 'react'
 
+import { GuideMenuButton } from '@/app/help/guide-menu-button'
 import { TITLEBAR_HEIGHT } from '@/app/shell/titlebar'
 import { TitlebarIcon } from '@/app/shell/titlebar-icon'
 import { Button } from '@/components/ui/button'
@@ -122,6 +123,7 @@ export function OverlayView({
 
             <div className="pointer-events-auto absolute right-3 top-[calc(0.1875rem+var(--titlebar-height)/2)] flex -translate-y-1/2 items-center gap-1.5 [-webkit-app-region:no-drag]">
               {titlebarActions}
+              <GuideMenuButton overlay />
 
               <Button
                 aria-label={closeLabel}

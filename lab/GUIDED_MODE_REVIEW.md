@@ -22,6 +22,20 @@ perform that page's ordinary status reads. Guided Mode does not activate a servi
 connector availability and consent still apply. The first version's guides are in
 English, disclosed in the guide menu.
 
+## Section questions in Guide Me
+
+Open **Guide me** on a page, or **Ask about this step** during a walkthrough.
+Ask “What can I do here?” or follow up about a named control. Built-in answers
+work offline and use zero model tokens. Questions and unfinished drafts stay in
+memory for the current Bit, connection and section. A paused walkthrough can
+resume at the same step.
+
+If the built-in guide cannot answer, **Ask configured model once** sends the
+question and the built-in section reference to the configured provider. A
+follow-up can include the previous model exchange in that section, as disclosed
+in the dialog. Each lookup requires a separate choice and can use model tokens.
+The help request only returns text and has no access to tools or live settings.
+
 ## Deliberately excluded from this port
 
 The complete prototype is a separate Lab application, not a drop-in production

@@ -5,7 +5,7 @@ import type * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 
-import { GuideMenu } from '@/app/help/guide-menu'
+import { GuideMenuButton } from '@/app/help/guide-menu-button'
 import { PlatformAvatar } from '@/app/messaging/platform-icon'
 import { InterfaceModeControl } from '@/components/interface-mode-control'
 import { Button } from '@/components/ui/button'
@@ -1566,7 +1566,7 @@ export function ChatSidebar({
           <div className="flex flex-col items-start gap-1 px-2 pb-2">
             <span className="text-[0.6875rem] text-(--ui-text-tertiary)">{t.interfaceMode.title}</span>
             <InterfaceModeControl />
-            <GuideMenu />
+            <GuideMenuButton />
           </div>
           <SidebarGroupContent>
             <SidebarMenu className="gap-px">

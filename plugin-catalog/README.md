@@ -1,6 +1,6 @@
-# Hermes Plugin Catalog
+# Hebri Plugin Catalog
 
-Curated, Nous-approved Hermes plugins. Each YAML file in this directory
+Optional third-party plugins compatible with Hebri. Each YAML file in this directory
 (except `removed.yaml`) is one catalog entry, discoverable via
 `hebri plugins catalog` / `hebri plugins search` and installable with
 `hebri plugins install <name>`.
@@ -11,7 +11,7 @@ Presence in this directory **is** the trust signal. The rules that keep it
 meaningful:
 
 1. **Human-merged gate.** Entries are added *only* via a PR to the
-   `hermes-agent` repository, reviewed and merged by a maintainer. There is
+   `Synapsek-Labs/hebri` repository, reviewed and merged by a maintainer. There is
    no self-serve registry, no automated ingestion.
 2. **Exact SHA pins are mandatory.** Every entry pins a full 40-character
    commit SHA. Branches, tags, and short SHAs are rejected by the loader.
