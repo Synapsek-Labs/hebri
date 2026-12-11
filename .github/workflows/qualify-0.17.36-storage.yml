@@ -1,0 +1,71 @@
+name: Qualify signed 0.17.36 native account storage
+
+on:
+  push:
+    branches: [codex/hebri-0.17.36-native-storage-qualification]
+    paths:
+      - .github/workflows/qualify-0.17.36-storage.yml
+      - scripts/qualification/**
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  native-storage:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+            sha256: de09ed24801d72414272e0e122a5536d540a696e5abdaf41907c16b67598fea9
+          - os: macos-15-intel
+            arch: x64
+            sha256: 01afc613d0f0b48a55fe28ef17d1bc57889986ecd77f4909d77c1ba2cd17e71c
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Verify immutable source and download exact signed draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCH: ${{ matrix.arch }}
+          EXPECTED_SHA256: ${{ matrix.sha256 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/Synapsek-Labs/hebri/git/ref/tags/v0.17.36 --jq .object.sha)" = ba7b4a9d235d48e05faae73e7f1185c3acbf0f45
+          test "$(gh api repos/Synapsek-Labs/hebri/git/tags/ba7b4a9d235d48e05faae73e7f1185c3acbf0f45 --jq .object.sha)" = 580f35069c847b6aa2a69427acff761ed8126dda
+          git fetch --depth=1 origin 580f35069c847b6aa2a69427acff761ed8126dda
+          # Test helpers may change on this branch, but product code must remain
+          # byte-identical to the immutable release source.
+          git diff --exit-code 580f35069c847b6aa2a69427acff761ed8126dda HEAD -- apps/desktop/electron
+          mkdir signed-package
+          test "$(gh api repos/Synapsek-Labs/hebri/actions/runs/48706638341 --jq .head_sha)" = 580f35069c847b6aa2a69427acff761ed8126dda
+          test "$(gh api repos/Synapsek-Labs/hebri/actions/runs/48706638341 --jq .conclusion)" = success
+          # Read-only workflow tokens cannot see draft releases. Use the signed
+          # run artifact and require its ZIP to match the verified draft digest.
+          gh run download 48706638341 --repo Synapsek-Labs/hebri --name "hebri-macos-${ARCH}" --dir signed-package
+          cd signed-package
+          printf '%s  %s\n' "$EXPECTED_SHA256" "Hebri-0.17.36-mac-${ARCH}.zip" | shasum -a 256 -c -
+          ditto -x -k "Hebri-0.17.36-mac-${ARCH}.zip" .
+          codesign --verify --deep --strict --verbose=2 Hebri.app
+          spctl --assess --type execute --verbose=2 Hebri.app
+      - name: Compile the exact release account-storage helpers
+        run: npm exec --yes --package=esbuild@0.28.1 -- esbuild scripts/qualification/account-storage-probe.ts --bundle --platform=node --format=cjs --outfile=account-storage-probe.cjs
+      - name: Verify real Keychain across three signed-app processes
+        run: node scripts/qualification/signed-storage.mjs signed-package/Hebri.app/Contents/MacOS/Hebri account-storage-probe.cjs native-storage.json
+      - name: Verify signed application was not modified
+        run: codesign --verify --deep --strict --verbose=2 signed-package/Hebri.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: native-account-storage-${{ matrix.arch }}
+          path: native-storage.json
+          if-no-files-found: error
