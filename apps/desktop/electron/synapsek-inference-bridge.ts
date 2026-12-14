@@ -66,8 +66,13 @@ export async function startSynapsekInferenceBridge(account: ManagedAccount) {
     }
 
     const cancelled = new AbortController()
-    const disconnect = () => { if (!res.writableEnded) cancelled.abort() }
+
+    const disconnect = () => {
+      if (!res.writableEnded) {cancelled.abort()}
+    }
+
     res.once('close', disconnect)
+
     try {
       let body: any
 
@@ -106,62 +111,117 @@ export async function startSynapsekInferenceBridge(account: ManagedAccount) {
       // and pinned owner; the server validates current access on every call.
       if (!owner || connector) {
         const view = await account.status()
+
         if (view.state !== 'signed_in' || !view.account) {
           throw new AccountError('inference_not_enabled')
         }
+
         owner ??= view.account.userId
+
         if (owner !== view.account.userId) {
           throw new AccountError('restart_after_account_switch')
         }
       }
 
       if (connector) {
-        if (!account.connectorRequest) {throw new AccountError('connector_service_unavailable')}
+        if (!account.connectorRequest) {
+          throw new AccountError('connector_service_unavailable')
+        }
+
         res.end(JSON.stringify(await account.connectorRequest(body, owner)))
+
         return
       }
+
       cancelled.signal.throwIfAborted()
-      const result = await account.managedRequest(models ? 'models' : 'completion', body, randomUUID(), owner, cancelled.signal)
+
+      const result = await account.managedRequest(
+        models ? 'models' : 'completion',
+        body,
+        randomUUID(),
+        owner,
+        cancelled.signal
+      )
 
       if (result instanceof Response) {
-        if (!completion || body?.stream !== true || !result.body || !result.headers.get('content-type')?.startsWith('text/event-stream')) {
+        if (
+          !completion ||
+          body?.stream !== true ||
+          !result.body ||
+          !result.headers.get('content-type')?.startsWith('text/event-stream')
+        ) {
           await result.body?.cancel()
           throw new AccountError('invalid_response')
         }
+
         const reader = result.body.getReader()
-        const disconnected = () => { void reader.cancel().catch(() => {}) }
+
+        const disconnected = () => {
+          void reader.cancel().catch(() => {})
+        }
+
         res.once('close', disconnected)
         res.setHeader('Content-Type', 'text/event-stream')
         res.flushHeaders()
         let size = 0
-        let pending = '', completed = false, failed = false
+
+        let pending = '',
+          completed = false,
+          failed = false
+
         const decoder = new TextDecoder('utf-8', { fatal: true })
+
         try {
           for (;;) {
             const part = await reader.read()
-            if (part.done || res.destroyed) break
+
+            if (part.done || res.destroyed) {break}
             size += part.value.length
-            if (size > 2_000_000) throw new AccountError('invalid_response')
+
+            if (size > 2_000_000) {throw new AccountError('invalid_response')}
             pending = (pending + decoder.decode(part.value, { stream: true })).replace(/\r\n/g, '\n')
             let boundary: number
+
             while ((boundary = pending.indexOf('\n\n')) >= 0) {
               const frame = pending.slice(0, boundary)
               pending = pending.slice(boundary + 2)
-              const data = frame.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trimStart()).join('\n')
-              if (data === '[DONE]') completed = true
-              else if (data) { const value = JSON.parse(data); if (value.error) failed = true }
+
+              const data = frame
+                .split('\n')
+                .filter(line => line.startsWith('data:'))
+                .map(line => line.slice(5).trimStart())
+                .join('\n')
+
+              if (data === '[DONE]') {completed = true}
+              else if (data) {
+                const value = JSON.parse(data)
+
+                if (value.error) {failed = true}
+              }
             }
-            if (!res.write(part.value)) await new Promise<void>(resolve => {
-              const ready = () => { res.off('drain', ready); res.off('close', ready); resolve() }
-              res.once('drain', ready); res.once('close', ready)
-            })
+
+            if (!res.write(part.value))
+              {await new Promise<void>(resolve => {
+                const ready = () => {
+                  res.off('drain', ready)
+                  res.off('close', ready)
+                  resolve()
+                }
+
+                res.once('drain', ready)
+                res.once('close', ready)
+              })}
           }
-          if (!res.destroyed && !failed && (!completed || pending.trim() || decoder.decode())) throw new AccountError('invalid_response')
+
+          if (!res.destroyed && !failed && (!completed || pending.trim() || decoder.decode()))
+            {throw new AccountError('invalid_response')}
+
           res.end()
         } finally {
           res.off('close', disconnected)
           await reader.cancel().catch(() => {})
         }
+
         return
       }
 
@@ -196,31 +256,36 @@ export async function startSynapsekInferenceBridge(account: ManagedAccount) {
         res.end(JSON.stringify(result))
       }
     } catch (error) {
-      if (res.destroyed) return
+      if (res.destroyed) {return}
       const code = error instanceof AccountError ? error.code : 'managed_inference_unavailable'
 
       const status =
-        code === 'shared_budget_exhausted'
-          ? 402
-          : ['request_already_submitted', 'restart_after_account_switch'].includes(code)
-            ? 409
-            : [
-                  'inference_not_enabled',
-                  'personal_paid_plan_required',
-                  'manual_model_not_in_plan',
-                  'developer_access_revoked'
-                ].includes(code)
-              ? 403
-              : code === 'too_many_requests'
-                ? 429
-                : code === 'managed_inference_unavailable' || code === 'developer_access_unavailable'
-                  ? 503
-                  : 400
+        code === 'request_too_large'
+          ? 413
+          : code === 'shared_budget_exhausted'
+            ? 402
+            : ['request_already_submitted', 'restart_after_account_switch'].includes(code)
+              ? 409
+              : [
+                    'inference_not_enabled',
+                    'personal_paid_plan_required',
+                    'manual_model_not_in_plan',
+                    'developer_access_revoked'
+                  ].includes(code)
+                ? 403
+                : code === 'too_many_requests'
+                  ? 429
+                  : code === 'managed_inference_unavailable' || code === 'developer_access_unavailable'
+                    ? 503
+                    : 400
 
       if (res.headersSent) {
-        if (!res.destroyed) res.end(`data: ${JSON.stringify({ error: { message: code, type: 'synapsek_error', code } })}\n\n`)
-      } else fail(status, code)
-    } finally { res.off('close', disconnect) }
+        if (!res.destroyed)
+          {res.end(`data: ${JSON.stringify({ error: { message: code, type: 'synapsek_error', code } })}\n\n`)}
+      } else {fail(status, code)}
+    } finally {
+      res.off('close', disconnect)
+    }
   })
 
   server.requestTimeout = 200_000
@@ -246,14 +311,25 @@ export async function startSynapsekInferenceBridge(account: ManagedAccount) {
 }
 
 export async function managedInferenceJson(url: string, init: RequestInit) {
-  const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(190_000), ...(init.signal ? [init.signal] : [])]) })
+  const response = await fetch(url, {
+    ...init,
+    redirect: 'error',
+    signal: AbortSignal.any([AbortSignal.timeout(190_000), ...(init.signal ? [init.signal] : [])])
+  })
+
   return readManagedJson(response)
 }
 
 /** Older deployed backends return JSON; accept that explicit compatibility path. */
 export async function managedInferenceStream(url: string, init: RequestInit) {
-  const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(190_000), ...(init.signal ? [init.signal] : [])]) })
-  if (response.ok && response.headers.get('content-type')?.startsWith('text/event-stream')) return response
+  const response = await fetch(url, {
+    ...init,
+    redirect: 'error',
+    signal: AbortSignal.any([AbortSignal.timeout(190_000), ...(init.signal ? [init.signal] : [])])
+  })
+
+  if (response.ok && response.headers.get('content-type')?.startsWith('text/event-stream')) {return response}
+
   return readManagedJson(response)
 }
 
@@ -288,6 +364,7 @@ async function readManagedJson(response: Response) {
 
     if (!response.ok) {
       const codes = [
+        'request_too_large',
         'reasoning_required',
         'invalid_completion',
         'idempotency_key_required',

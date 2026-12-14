@@ -12,6 +12,41 @@ export interface DesktopProfileRoute {
 
 export const DESKTOP_PROFILE_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/
 
+/** Recover a stale local startup preference; never recreate or delete a Bit.
+ * Only confirmed absence/deletion permits recovery. Permission and I/O errors
+ * stay visible instead of silently changing the user's selected workspace. */
+export function recoverLocalStartupProfile(
+  preferences: ReturnType<typeof createDesktopProfilePreferences>,
+  home: string
+): string | null {
+  const profile = preferences.readActive()
+
+  if (!profile || profile === 'default') {return profile}
+
+  const exists = (target: string) => {
+    try {
+      fs.lstatSync(target)
+
+      return true
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {return false}
+      throw error
+    }
+  }
+
+  if (!exists(home)) {return profile} // An unmounted runtime is not a deleted Bit.
+
+  if (exists(path.join(home, 'profiles', profile)) && !exists(path.join(home, 'profiles', '.deleted', profile))) {
+    return profile
+  }
+
+  preferences.profileChanged(null, profile, null, 'local')
+  // The explicit local registry is another spelling of this machine.
+  preferences.profileChanged('local', profile, null, 'local')
+
+  return preferences.readActive()
+}
+
 export function requireDesktopProfileRoute(value: unknown): DesktopProfileRoute {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('A connection and profile route is required.')

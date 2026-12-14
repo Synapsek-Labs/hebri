@@ -462,7 +462,7 @@ class _ProfileRoutingFileHandler(logging.Handler):
 
     def _record_unrouted(self) -> None:
         self.unrouted_count += 1
-        if self.unrouted_count != 1:
+        if self.unrouted_count != 1 or self._default_home not in self._profile_homes:
             return
         # An unknown owner's text cannot be redacted under a known secret scope.
         # Keep a diagnostic, never attribute that payload to the launch Bit.
@@ -522,10 +522,15 @@ class _ProfileRoutingFileHandler(logging.Handler):
         with self._profile_handlers_lock:
             handler = self._profile_handlers.pop(home, None)
             self._profile_homes.discard(home)
-        if handler is None:
-            return False
-        _quietly(handler.close)
-        return True
+            handlers = [handler] if handler is not None else []
+            # Unattributed diagnostics also belong to the launch home's log
+            # directory. Their Windows rotation lock must leave with that home.
+            if home == self._default_home and self._unrouted_handler is not None:
+                handlers.append(self._unrouted_handler)
+                self._unrouted_handler = None
+        for handler in handlers:
+            _quietly(handler.close)
+        return bool(handlers)
 
 
 # Asynchronous file logging: an ``emit`` can block on the cross-process

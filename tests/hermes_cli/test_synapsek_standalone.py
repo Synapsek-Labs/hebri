@@ -87,6 +87,37 @@ def test_protected_store_encryption_rotation_and_bit_isolation(tmp_path):
     assert a.execute("read") is None
 
 
+def test_managed_size_rejection_reaches_sdk_as_payload_recovery(tmp_path):
+    """A gateway history limit is not a busy model, even below its token window."""
+    from openai import OpenAI, APIStatusError
+    from hermes_cli.synapsek_bridge import start_bridge
+    from hermes_cli.synapsek_account import AccountError
+    from agent.error_classifier import classify_api_error, FailoverReason
+
+    calls = []
+    def account(action, **kwargs):
+        if action == 'status':
+            return {'state': 'signed_in', 'account': {'userId': 'synthetic-user'}}
+        calls.append(action)
+        raise AccountError('request_too_large')
+
+    server, credentials = start_bridge(tmp_path, account)
+    try:
+        with OpenAI(api_key=credentials['api_key'], base_url=credentials['base_url'], max_retries=0,
+                    http_client=httpx.Client(trust_env=False)) as client:
+            with pytest.raises(APIStatusError) as failed:
+                client.chat.completions.create(model='synapsek-auto', messages=[{'role': 'user', 'content': 'fixture'}])
+        verdict = classify_api_error(failed.value, provider='synapsek', model='synapsek-auto',
+                                     approx_tokens=126411, context_length=256000)
+        assert failed.value.status_code == 413
+        assert verdict.reason == FailoverReason.payload_too_large
+        assert verdict.should_compress
+        assert calls == ['completion']
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Native Windows credential vault")
 def test_real_windows_keychain_roundtrip(tmp_path):
     from hermes_cli.synapsek_store import AccountStore, native_keyring, SERVICE

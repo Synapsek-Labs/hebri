@@ -1,13 +1,4 @@
-/**
- * A bot row click lands on the bot's canonical Bot Chat — the session the row
- * previews (`canonical_session`, resolved by name on every roster poll).
- *
- * The regression this pins: a plain click used to front whatever
- * bots-workspace tab the user last had open for that bot. A `+` side thread
- * persisted in Local Storage across restarts and won every click forever while
- * the row kept previewing the Bot Chat — sidebar and center described two
- * different conversations ("[Bots] - Sessions is not in sync again").
- */
+/** Bit navigation restores the last owned tab without redefining canonical identity. */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -42,7 +33,7 @@ beforeEach(() => {
   $selectedBot.set('')
 })
 
-describe('a row click lands on the canonical chat, never a remembered side tab', () => {
+describe('a row click restores owned tabs and falls back to the canonical registry', () => {
   const canonicalBot = {
     ...bot,
     canonical_session: { id: 'bot-chat', resolved_id: 'bot-chat-tip' }
@@ -53,16 +44,14 @@ describe('a row click lands on the canonical chat, never a remembered side tab',
     delete host.focusOpenWorkspaceSession
   })
 
-  it('fronts an open Bot Chat tab without a registry round-trip, side tabs excluded', async () => {
-    const focus = vi.fn((_key: string, _probe: unknown, only?: readonly string[]) =>
-      only?.includes('bot-chat-tip') ? 'bot-chat-tip' : null
-    )
+  it('fronts an open Bot Chat tab without a registry round-trip', async () => {
+    const focus = vi.fn(() => 'bot-chat-tip')
 
     host.focusOpenWorkspaceSession = focus as never
 
     await expect(openRosterBot(canonicalBot)).resolves.toBe(true)
 
-    expect(focus).toHaveBeenCalledWith('bot:alpha', expect.any(Function), ['bot-chat', 'bot-chat-tip'])
+    expect(focus).toHaveBeenCalledWith('bot:alpha', expect.any(Function))
     expect(openBotCanonicalChat).not.toHaveBeenCalled()
     expect($openBotChat.get()).toEqual({
       key: 'local::alpha',
@@ -78,9 +67,7 @@ describe('a row click lands on the canonical chat, never a remembered side tab',
     // turn). Fronting must force a registry open so forceResume re-pulls the
     // latest rows instead of leaving a stale snapshot until the next turn
     // (#99393 class; #95600 only covered the not-yet-open path).
-    host.focusOpenWorkspaceSession = vi.fn((_key: string, _probe: unknown, only?: readonly string[]) =>
-      only?.includes('bot-chat-tip') ? 'bot-chat-tip' : null
-    ) as never
+    host.focusOpenWorkspaceSession = vi.fn(() => 'bot-chat-tip') as never
     $selectedStoredSessionId.set('bot-chat-tip')
     const busy = vi.spyOn(host.state.busy, 'get').mockReturnValue(true)
 
@@ -94,19 +81,18 @@ describe('a row click lands on the canonical chat, never a remembered side tab',
     }
   })
 
-  it('resolves the registry when only a side thread is open', async () => {
-    // The shell would happily front 'side-thread' — the allowlist excludes it.
-    host.focusOpenWorkspaceSession = vi.fn((_key: string, _probe: unknown, only?: readonly string[]) =>
-      only?.includes('side-thread') ? 'side-thread' : null
-    ) as never
+  it('restores a side thread without reopening or claiming the canonical chat', async () => {
+    // Returning to a Bit preserves the last focused side session.
+    host.focusOpenWorkspaceSession = vi.fn(() => 'side-thread') as never
 
     await expect(openRosterBot(canonicalBot)).resolves.toBe(true)
 
-    expect(openBotCanonicalChat).toHaveBeenCalledWith(canonicalBot, expect.any(Function))
-    expect($openBotChat.get()?.openedSessionId).toBe('bot-chat-tip')
+    expect(openBotCanonicalChat).not.toHaveBeenCalled()
+    expect($openBotChat.get()).toBeNull()
   })
 
   it('a failed open records no claim', async () => {
+    host.focusOpenWorkspaceSession = vi.fn(() => null) as never
     openBotCanonicalChat.mockRejectedValueOnce(new Error('gateway away'))
 
     await expect(openRosterBot(bot)).resolves.toBe(false)

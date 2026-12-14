@@ -195,6 +195,7 @@ import {
   createDesktopProfilePreferences,
   DESKTOP_PROFILE_NAME_RE,
   type DesktopProfileRoute,
+  recoverLocalStartupProfile,
   resolveDesktopConnectionRequest,
   resolveDesktopWindowLaunch
 } from './desktop-profile'
@@ -13491,6 +13492,10 @@ async function runHermesStart({ supervisorRecovery = false }: { supervisorRecove
   // the remote branch returns and never runs the migration. Runs once;
   // no-op when the preference file already exists.
   migrateActiveProfileIfMissing()
+
+  if (managedPrimaryRestoreOwners.size === 0 && !primaryBackendIsRemote()) {
+    recoverLocalStartupProfile(desktopProfilePreferences, HERMES_HOME)
+  }
 
   const connectionAttempt = backendConnectionState.startAttempt()
   const primaryProfile = primaryProfileKey()

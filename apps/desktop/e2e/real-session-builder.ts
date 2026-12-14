@@ -73,7 +73,9 @@ export class RealSessionBuilder {
   private closed = false
 
   private constructor(hermesHome: string) {
-    this.child = spawn('uv', ['run', '--active', '--no-sync', 'python', '-m', 'tui_gateway.entry'], {
+    const python = process.env.HERMES_DESKTOP_PYTHON
+    const args = python ? ['-m', 'tui_gateway.entry'] : ['run', '--active', '--no-sync', 'python', '-m', 'tui_gateway.entry']
+    this.child = spawn(python || 'uv', args, {
       cwd: REPO_ROOT,
       env: {
         ...buildAppEnv({

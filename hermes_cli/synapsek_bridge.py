@@ -123,7 +123,7 @@ def start_bridge(home: Path, account_call=run_account):
                 else:
                     self.reply(200, result)
             except AccountError as exc:
-                statuses = {"shared_budget_exhausted": 402, "inference_not_enabled": 403,
+                statuses = {"request_too_large": 413, "shared_budget_exhausted": 402, "inference_not_enabled": 403,
                             "personal_paid_plan_required": 403, "request_already_submitted": 409,
                             "account_mismatch": 409, "too_many_requests": 429}
                 self.fail(statuses.get(str(exc), 400), str(exc))

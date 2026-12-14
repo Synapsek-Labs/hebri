@@ -1124,6 +1124,10 @@ def _oversized_message_content_rejection(body: Any) -> bool:
 
 def _classify_400(c: _Ctx) -> Verdict:
     """400 Bad Request — image/tool shapes, request-shape rejections, overflow, or generic."""
+    # The managed gateway's explicit validation code is not an unspecified
+    # provider error, even when its short message accompanies a long history.
+    if c.provider_slug == "synapsek" and c.code == "invalid_completion":
+        return _v(_R.format_error, retryable=False, should_fallback=False)
     msg, code = c.msg, c.code
     # A size cap reported *through* a message content field must beat the keyword
     # multimodal rule, which would otherwise claim "input should be a valid string".

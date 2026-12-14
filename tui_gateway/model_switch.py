@@ -76,6 +76,8 @@ def _profile_runtime_scope_tokens(profile_home, *, hydrate_secrets: bool = True)
                 from hermes_cli.env_loader import hydrate_profile_secret_sources
                 hydrate_profile_secret_sources(home)
             secrets = build_profile_secret_scope(home)
+            from tui_gateway.launch_profile_policy import desktop_synapsek_transport_scope
+            secrets.update(desktop_synapsek_transport_scope())
             overlay = None
             scopes.home = set_hermes_home_override(str(home))
         else:
