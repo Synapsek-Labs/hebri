@@ -86,8 +86,14 @@ def _candidate_cua_driver_commands(override: Optional[str] = None) -> List[str]:
         local_app_data = os.environ.get("LOCALAPPDATA") or os.path.join(home, "AppData", "Local")
         return [_CUA_DRIVER_DEFAULT_CMD, os.path.join(local_app_data, "Programs", "Cua", "cua-driver", "bin", "cua-driver.exe"),
                 os.path.join(home, ".local", "bin", "cua-driver.exe"), os.path.join(home, ".local", "bin", "cua-driver")]
-    return [_CUA_DRIVER_DEFAULT_CMD, os.path.join(home, ".local", "bin", "cua-driver"),
-            os.path.join(home, ".cargo", "bin", "cua-driver"), "/opt/homebrew/bin/cua-driver", "/usr/local/bin/cua-driver"]
+    candidates = [_CUA_DRIVER_DEFAULT_CMD, os.path.join(home, ".local", "bin", "cua-driver"),
+                  os.path.join(home, ".cargo", "bin", "cua-driver"), "/opt/homebrew/bin/cua-driver", "/usr/local/bin/cua-driver"]
+    if sys.platform == "darwin":
+        # The signed app owns macOS permissions. It can be installed without a
+        # command-line symlink, especially when Hebri starts from Finder.
+        candidates.extend(os.path.join(root, "CuaDriver.app", "Contents", "MacOS", "cua-driver")
+                          for root in (os.path.join(home, "Applications"), "/Applications"))
+    return candidates
 
 def resolve_cua_driver_cmd(override: Optional[str] = None) -> Optional[str]:
     """Resolve the cua-driver executable for every runtime/status surface; an override is never silently replaced."""

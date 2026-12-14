@@ -143,6 +143,7 @@ jobs:
           tests/tui_gateway/test_synapsek_profile_transport.py
           tests/agent/test_synapsek_validation_classification.py
           tests/tools/test_browser_homebrew_discovery.py
+          tests/tools/test_cua_driver_app_discovery.py
           --tb=short
 
   quality:
