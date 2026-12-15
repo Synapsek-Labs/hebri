@@ -73,7 +73,8 @@ jobs:
           bash scripts/run_tests.sh tests/agent/test_context_floor_profiles.py
           tests/plugins/test_local_context_engines.py tests/agent/test_long_context_continuity.py
           tests/plugins/test_keel_project_continuity.py
-          tests/agent/test_memory_only_compaction_guard.py tests/tui_gateway/test_turn_timing.py --tb=short
+          tests/agent/test_memory_only_compaction_guard.py tests/tui_gateway/test_turn_timing.py
+          tests/agent/test_managed_payload_recovery.py --tb=short
       - name: Test retired skills, credential redaction and advisor liveness
         run: >-
           bash scripts/run_tests.sh
@@ -134,6 +135,16 @@ jobs:
           tests/hermes_cli/test_hebri_messaging_setup.py
           tests/hermes_cli/test_portal_env_isolation.py
           --tb=short -v -o faulthandler_timeout=30
+      - name: Test deleted Bit recovery and desktop account scope
+        shell: bash
+        run: >-
+          bash scripts/run_tests.sh
+          tests/test_profile_log_attribution.py
+          tests/tui_gateway/test_synapsek_profile_transport.py
+          tests/agent/test_synapsek_validation_classification.py
+          tests/tools/test_browser_homebrew_discovery.py
+          tests/tools/test_cua_driver_app_discovery.py
+          --tb=short
 
   quality:
     needs: [validate-version, context-regressions, keel-memory]
@@ -414,6 +425,25 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
           NODE_OPTIONS: --max-old-space-size=16384
         run: npm run dist:mac -- --publish never -c.mac.identity=null -c.mac.notarize=false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Prepare isolated desktop test runtime
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -e .
+      - name: Exercise native macOS browser and Bit session recovery
+        working-directory: apps/desktop
+        env:
+          HERMES_DESKTOP_PYTHON: ${{ github.workspace }}/.venv/bin/python
+        run: npx playwright test e2e/browser-focused-chat.spec.ts e2e/bit-session-tabs.spec.ts --workers=1 --retries=0
+      - name: Save macOS browser and Bit test evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-${{ matrix.artifact-name }}
+          path: apps/desktop/test-results/
+          if-no-files-found: ignore
       - name: Validate packaged macOS application
         working-directory: apps/desktop
         run: HERMES_DESKTOP_SKIP_BUILD=1 npm run test:desktop:all

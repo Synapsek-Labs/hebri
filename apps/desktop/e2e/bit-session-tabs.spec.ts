@@ -149,9 +149,10 @@ test('Bit tabs stay with their owner across new chats, background replies, close
     await expect.poll(() => provider.completions.find(c => c.marker === 'U3-alpharunning')?.finished).toBe(true)
     await selectBit('alpha')
     await assertOwner('alpha', 3)
-    // A roster click intentionally opens the canonical Bit Chat. Its extra
-    // thread stays available in that Bit's strip, including work done away.
-    await page.locator(`[data-tree-tab="session-tile:${newChat.storedSessionId}"]`).click()
+    // Returning to the Bit must restore the side chat we were using, including
+    // its reply that finished while another Bit was selected. No extra tab click.
+    await expect(page.locator(`[data-tree-tab="session-tile:${newChat.storedSessionId}"]`))
+      .toHaveAttribute('aria-selected', 'true')
     await expect(
       page.getByRole('paragraph').filter({ hasText: /^ALPHA_RUNNING FINISHED$/, visible: true })
     ).toBeVisible({
@@ -164,6 +165,7 @@ test('Bit tabs stay with their owner across new chats, background replies, close
     await waitForAppReady({ app, page, sandbox, cleanup: async () => {} }, 120_000)
     await selectBit('beta')
     await assertOwner('beta', 2)
+    await page.locator(`[data-tree-tab="session-tile:${canonical.beta}"]`).click()
     await selectBit('alpha')
     await assertOwner('alpha', 3)
     await visibleChats().last().click({ button: 'right' })

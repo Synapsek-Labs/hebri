@@ -20,20 +20,23 @@ from tools import browser_tool_lifecycle as _lifecycle
 from tools import browser_tool_lightpanda_fallback as _lp
 
 
+_HOMEBREW_OPT_ROOTS = ("/opt/homebrew/opt", "/usr/local/opt")
+
+
 @functools.lru_cache(maxsize=1)
 def _discover_homebrew_node_dirs() -> tuple[str, ...]:
-    """Homebrew versioned Node bin dirs (node@20, ...) that ``brew`` may not link into /opt/homebrew/bin."""
-    homebrew_opt = "/opt/homebrew/opt"
-    try:
-        entries = os.listdir(homebrew_opt) if os.path.isdir(homebrew_opt) else []
-    except OSError:
-        entries = []
-    return tuple(
-        bin_dir
-        for entry in entries
-        if entry.startswith("node") and entry != "node"
-        if os.path.isdir(bin_dir := os.path.join(homebrew_opt, entry, "bin"))
-    )
+    """Discover unlinked versioned Node installs on Apple Silicon and Intel Macs."""
+    found: list[str] = []
+    for homebrew_opt in _HOMEBREW_OPT_ROOTS:
+        try:
+            entries = os.listdir(homebrew_opt)
+        except OSError:
+            continue
+        for entry in sorted(entries):
+            bin_dir = os.path.join(homebrew_opt, entry, "bin")
+            if entry.startswith("node@") and os.path.isdir(bin_dir):
+                found.append(bin_dir)
+    return tuple(found)
 
 
 def _browser_candidate_path_dirs() -> list[str]:

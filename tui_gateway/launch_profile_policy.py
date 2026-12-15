@@ -126,6 +126,33 @@ def launch_terminal_env() -> Dict[str, str]:
     return {k: v for k, v in capture_launch_env().items() if k.startswith("TERMINAL_")}
 
 
+def desktop_synapsek_transport_scope() -> Dict[str, str]:
+    """The Desktop-owned account transport shared by its locally served Bits.
+
+    This is an explicit host capability, not another profile's provider key.
+    Electron owns sign-in, pins the account and checks access on each request.
+    Never borrow general launch secrets or read a secondary profile's URL with
+    the launch capability. Non-Desktop hosts keep ordinary profile isolation.
+    """
+    from urllib.parse import urlsplit
+
+    launch = capture_launch_env()
+    if launch.get("HERMES_DESKTOP") != "1":
+        return {}
+    token = launch.get("HEBRI_SYNAPSEK_BRIDGE_TOKEN", "")
+    url = launch.get("HEBRI_SYNAPSEK_BRIDGE_URL", "")
+    try:
+        parsed = urlsplit(url)
+        valid = (parsed.scheme == "http" and parsed.hostname == "127.0.0.1"
+                 and parsed.port is not None and parsed.port > 0 and parsed.path == "/v1"
+                 and not parsed.username and not parsed.password and not parsed.query and not parsed.fragment)
+    except ValueError:
+        valid = False
+    if not token or not valid:
+        return {}
+    return {"HEBRI_SYNAPSEK_BRIDGE_TOKEN": token, "HEBRI_SYNAPSEK_BRIDGE_URL": url}
+
+
 def launch_secret_scope(launch_home: "str | Path") -> Dict[str, str]:
     """The launch profile's secret mapping: its ``.env`` + external sources over the launch env
     (systemd / ``op run`` injection survives the fail-closed flip; a secondary never sees it because

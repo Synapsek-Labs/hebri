@@ -21,6 +21,7 @@
  */
 
 import * as fs from 'node:fs'
+import { createRequire } from 'node:module'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
@@ -343,12 +344,22 @@ export async function launchDesktop(env: Record<string, string>): Promise<{ app:
   assertDistBuilt()
 
   const electronBin = findElectron()
+  // Supplying executablePath makes Playwright treat this as a packaged app
+  // and omit its dev loader. We still need that loader: it holds Electron's
+  // ready event until the debugger is attached and applies the test-only
+  // Chromium startup switches (including the macOS mock keychain). Without
+  // it, native macOS launches can hang before launch() returns. Keep our
+  // workspace/Nix binary resolution, but match Playwright's dev launch path.
+  const require = createRequire(import.meta.url)
+  const loader = path.join(path.dirname(require.resolve('playwright-core/package.json')), 'lib/server/electron/loader.js')
 
   // `electron .` loads from the package.json `main` field
   // (dist/electron-main.mjs after build).
   const app = await _electron.launch({
     executablePath: electronBin,
     args: [
+      '-r',
+      loader,
       DESKTOP_ROOT, // `electron .` — the `.` is the desktop package dir
       '--disable-gpu',
       '--no-sandbox'

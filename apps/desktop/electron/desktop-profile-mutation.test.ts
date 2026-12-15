@@ -6,7 +6,33 @@ import path from 'node:path'
 import { test } from 'vitest'
 
 import { apiRequestRegistryConnectionId } from './connection-config'
-import { createDesktopProfilePreferences } from './desktop-profile'
+import { createDesktopProfilePreferences, recoverLocalStartupProfile } from './desktop-profile'
+
+test('restart recovers missing and partially deleted local Bits without touching their files or remote routes', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'desktop-profile-recovery-'))
+  const preferences = createDesktopProfilePreferences(path.join(root, 'active-profile.json'))
+
+  try {
+    const home = path.join(root, 'home')
+    fs.mkdirSync(path.join(home, 'profiles', 'work'), { recursive: true })
+    fs.writeFileSync(path.join(home, 'profiles', 'work', 'notes.txt'), 'preserve user data')
+    preferences.remember('work')
+    preferences.setDefault({ connectionId: 'remote', profile: 'work' })
+    assert.equal(recoverLocalStartupProfile(preferences, home), 'work')
+    fs.mkdirSync(path.join(home, 'profiles', '.deleted'))
+    fs.writeFileSync(path.join(home, 'profiles', '.deleted', 'work'), 'deleted')
+    assert.equal(recoverLocalStartupProfile(preferences, home), 'default')
+    assert.equal(fs.readFileSync(path.join(home, 'profiles', 'work', 'notes.txt'), 'utf8'), 'preserve user data')
+    assert.deepEqual(preferences.getDefault(), { connectionId: 'remote', profile: 'work' })
+    preferences.remember('missing')
+    preferences.setDefault({ connectionId: 'local', profile: 'missing' })
+    assert.equal(recoverLocalStartupProfile(preferences, home), 'default')
+    assert.equal(preferences.getDefault(), null)
+    assert.equal(fs.existsSync(path.join(home, 'profiles', 'missing')), false)
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
 
 const sources = [
   { label: 'legacy local', connectionId: null, mode: 'local' },

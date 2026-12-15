@@ -42,3 +42,32 @@ def test_routed_logs_follow_bound_profile_and_quarantine_unknown(tmp_path, monke
     diagnostic = (a / "logs" / "unrouted-agent.log").read_text()
     assert "bind a profile scope" in diagnostic and "private-" not in diagnostic
     assert not (tmp_path / "unknown").exists()
+
+
+def test_releasing_launch_profile_closes_unrouted_files_and_never_reopens_them(tmp_path, monkeypatch):
+    """A deleted launch Bit must not retain a Windows log lock or receive late logs."""
+    import shutil
+    import hermes_logging as logs
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    for home in (a, b):
+        home.mkdir()
+        (home / "config.yaml").write_text("{}")
+    monkeypatch.setenv("HERMES_HOME", str(a))
+    base = logs._new_file_handler(a / "logs" / "agent.log", level=logging.INFO,
+        max_bytes=10240, backup_count=1, formatter=logging.Formatter("%(message)s"))
+    router = logs._ProfileRoutingFileHandler(base, [a, b])
+    base.close()
+    try:
+        unknown = logging.LogRecord("test", logging.WARNING, __file__, 0, "private unknown", (), None)
+        router.emit(unknown)
+        router.release_profile(a.resolve())
+        shutil.rmtree(a)  # Real Windows handles, not a mocked platform.
+        router.emit(unknown)
+        known = logging.LogRecord("test", logging.INFO, __file__, 0, "surviving profile", (), None)
+        known.hermes_home = str(b)
+        router.emit(known)
+        assert not a.exists()
+        assert (b / "logs" / "agent.log").read_text().strip() == "surviving profile"
+    finally:
+        router.close()
